@@ -23,6 +23,30 @@ fun envBuildConfigStr(key: String, default: String = ""): String {
     return "\"$escaped\""
 }
 
+val semanticVersion: String =
+    providers.environmentVariable("PBS_VERSION")
+        .orElse(providers.gradleProperty("appVersion"))
+        .orElse("0.1.0")
+        .get()
+
+/**
+ * Turns the semantic version into the numeric version code Android uses:
+ * major * 10_000 + minor * 100 + patch (e.g. 0.1.0 -> 100).
+ */
+fun versionCodeOf(version: String): Int {
+    val parts = version
+        .removePrefix("v")
+        .substringBefore('-')
+        .substringBefore('+')
+        .split('.')
+        .map { it.toIntOrNull() ?: 0 }
+
+    val major = parts.getOrElse(0) { 0 }
+    val minor = parts.getOrElse(1) { 0 }
+    val patch = parts.getOrElse(2) { 0 }
+    return (major * 10_000 + minor * 100 + patch).coerceAtLeast(1)
+}
+
 android {
     namespace = "dev.grubfx.pbs.android.client"
     compileSdk = 37
@@ -31,8 +55,8 @@ android {
         applicationId = "dev.grubfx.pbs.android.client"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionCodeOf(semanticVersion)
+        versionName = semanticVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
