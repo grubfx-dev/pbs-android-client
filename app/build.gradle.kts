@@ -67,6 +67,26 @@ android {
         buildConfigField("String", "PBS_FINGERPRINT", envBuildConfigStr("PBS_FINGERPRINT"))
     }
 
+    signingConfigs {
+        create("release") {
+            val storePath = providers.environmentVariable("PBS_KEYSTORE_PATH")
+                .orElse(providers.gradleProperty("release.storeFile"))
+                .orNull
+            if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+                storeFile = file(storePath)
+                storePassword = providers.environmentVariable("PBS_KEYSTORE_PASSWORD")
+                    .orElse(providers.gradleProperty("release.storePassword"))
+                    .orNull
+                keyAlias = providers.environmentVariable("PBS_KEY_ALIAS")
+                    .orElse(providers.gradleProperty("release.keyAlias"))
+                    .orNull
+                keyPassword = providers.environmentVariable("PBS_KEY_PASSWORD")
+                    .orElse(providers.gradleProperty("release.keyPassword"))
+                    .orNull
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -74,6 +94,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.findByName("release")
+                ?.takeIf { it.storeFile != null }
+                ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
