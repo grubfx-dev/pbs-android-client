@@ -1,0 +1,243 @@
+diff --git a/.cargo/config.toml b/.cargo/config.toml
+index a439c97b2..a55350f9b 100644
+--- a/.cargo/config.toml
++++ b/.cargo/config.toml
+@@ -1,8 +1,2 @@
+-[source]
+-[source.debian-packages]
+-directory = "/usr/share/cargo/registry"
+-[source.crates-io]
+-replace-with = "debian-packages"
+-
+ [profile.release]
+-debug=true
++debug = true
+diff --git a/Cargo.toml b/Cargo.toml
+index 67245fede..db495e860 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -33,9 +33,7 @@ members = [
+     "pbs-client",
+     "pbs-config",
+     "pbs-datastore",
+-    "pbs-fuse-loop",
+     "pbs-key-config",
+-    "pbs-pxar-fuse",
+     "pbs-tape",
+     "pbs-tools",
+ 
+@@ -274,60 +272,61 @@ proxmox-rrd-api-types.workspace = true
+ # Local path overrides
+ # NOTE: You must run `cargo update` after changing this for it to take effect!
+ [patch.crates-io]
+-#pbs-api-types = { path = "../proxmox/pbs-api-types" }
+-#proxmox-acme = { path = "../proxmox/proxmox-acme" }
+-#proxmox-acme-api = { path = "../proxmox/proxmox-acme-api" }
+-#proxmox-api-macro = { path = "../proxmox/proxmox-api-macro" }
+-#proxmox-apt = { path = "../proxmox/proxmox-apt" }
+-#proxmox-apt-api-types = { path = "../proxmox/proxmox-apt-api-types" }
+-#proxmox-async = { path = "../proxmox/proxmox-async" }
+-#proxmox-auth-api = { path = "../proxmox/proxmox-auth-api" }
+-#proxmox-base64 = { path = "../proxmox/proxmox-base64" }
+-#proxmox-borrow = { path = "../proxmox/proxmox-borrow" }
+-#proxmox-compression = { path = "../proxmox/proxmox-compression" }
+-#proxmox-config-digest = { path = "../proxmox/proxmox-config-digest" }
+-#proxmox-daemon = { path = "../proxmox/proxmox-daemon" }
+-#proxmox-docgen = { path = "../proxmox/proxmox-docgen" }
+-#proxmox-http = { path = "../proxmox/proxmox-http" }
+-#proxmox-http-error = { path = "../proxmox/proxmox-http-error" }
+-#proxmox-human-byte = { path = "../proxmox/proxmox-human-byte" }
+-#proxmox-io = { path = "../proxmox/proxmox-io" }
+-#proxmox-lang = { path = "../proxmox/proxmox-lang" }
+-#proxmox-ldap = { path = "../proxmox/proxmox-ldap" }
+-#proxmox-log = { path = "../proxmox/proxmox-log" }
+-#proxmox-metrics = { path = "../proxmox/proxmox-metrics" }
+-#proxmox-network-api = { path = "../proxmox/proxmox-network-api" }
+-#proxmox-network-types = { path = "../proxmox/proxmox-network-types" }
+-#proxmox-notify = { path = "../proxmox/proxmox-notify" }
+-#proxmox-openid = { path = "../proxmox/proxmox-openid" }
+-#proxmox-parallel-handler = { path = "../proxmox/proxmox-parallel-handler" }
+-#proxmox-product-config = { path = "../proxmox/proxmox-product-config" }
+-#proxmox-rate-limiter = { path = "../proxmox/proxmox-rate-limiter" }
+-#proxmox-rest-server = { path = "../proxmox/proxmox-rest-server" }
+-#proxmox-router = { path = "../proxmox/proxmox-router" }
+-#proxmox-rrd = { path = "../proxmox/proxmox-rrd" }
+-#proxmox-rrd-api-types = { path = "../proxmox/proxmox-rrd-api-types" }
+-#proxmox-s3-client = { path = "../proxmox/proxmox-s3-client" }
+-#proxmox-schema = { path = "../proxmox/proxmox-schema" }
+-#proxmox-section-config = { path = "../proxmox/proxmox-section-config" }
+-#proxmox-sendmail = { path = "../proxmox/proxmox-sendmail" }
+-#proxmox-serde = { path = "../proxmox/proxmox-serde" }
+-#proxmox-shared-cache = { path = "../proxmox/proxmox-shared-cache" }
+-#proxmox-shared-memory = { path = "../proxmox/proxmox-shared-memory" }
+-#proxmox-simple-config = { path = "../proxmox/proxmox-simple-config" }
+-#proxmox-sortable-macro = { path = "../proxmox/proxmox-sortable-macro" }
+-#proxmox-subscription = { path = "../proxmox/proxmox-subscription" }
+-#proxmox-sys = { path = "../proxmox/proxmox-sys" }
+-#proxmox-systemd = { path = "../proxmox/proxmox-systemd" }
+-#proxmox-tfa = { path = "../proxmox/proxmox-tfa" }
+-#proxmox-time = { path = "../proxmox/proxmox-time" }
+-#proxmox-upgrade-checks = { path = "../proxmox/proxmox-upgrade-checks" }
+-#proxmox-uuid = { path = "../proxmox/proxmox-uuid" }
+-#proxmox-worker-task = { path = "../proxmox/proxmox-worker-task" }
++pbs-api-types = { path = "../proxmox/pbs-api-types" }
++proxmox-acme = { path = "../proxmox/proxmox-acme" }
++proxmox-acme-api = { path = "../proxmox/proxmox-acme-api" }
++proxmox-api-macro = { path = "../proxmox/proxmox-api-macro" }
++proxmox-apt = { path = "../proxmox/proxmox-apt" }
++proxmox-apt-api-types = { path = "../proxmox/proxmox-apt-api-types" }
++proxmox-async = { path = "../proxmox/proxmox-async" }
++proxmox-auth-api = { path = "../proxmox/proxmox-auth-api" }
++proxmox-base64 = { path = "../proxmox/proxmox-base64" }
++proxmox-borrow = { path = "../proxmox/proxmox-borrow" }
++proxmox-compression = { path = "../proxmox/proxmox-compression" }
++proxmox-config-digest = { path = "../proxmox/proxmox-config-digest" }
++proxmox-daemon = { path = "../proxmox/proxmox-daemon" }
++proxmox-docgen = { path = "../proxmox/proxmox-docgen" }
++proxmox-http = { path = "../proxmox/proxmox-http" }
++proxmox-http-error = { path = "../proxmox/proxmox-http-error" }
++proxmox-human-byte = { path = "../proxmox/proxmox-human-byte" }
++proxmox-io = { path = "../proxmox/proxmox-io" }
++proxmox-lang = { path = "../proxmox/proxmox-lang" }
++proxmox-ldap = { path = "../proxmox/proxmox-ldap" }
++proxmox-log = { path = "../proxmox/proxmox-log" }
++proxmox-metrics = { path = "../proxmox/proxmox-metrics" }
++proxmox-network-api = { path = "../proxmox/proxmox-network-api" }
++proxmox-network-types = { path = "../proxmox/proxmox-network-types" }
++proxmox-notify = { path = "../proxmox/proxmox-notify" }
++proxmox-openid = { path = "../proxmox/proxmox-openid" }
++proxmox-parallel-handler = { path = "../proxmox/proxmox-parallel-handler" }
++proxmox-product-config = { path = "../proxmox/proxmox-product-config" }
++proxmox-rate-limiter = { path = "../proxmox/proxmox-rate-limiter" }
++proxmox-rest-server = { path = "../proxmox/proxmox-rest-server" }
++proxmox-router = { path = "../proxmox/proxmox-router" }
++proxmox-rrd = { path = "../proxmox/proxmox-rrd" }
++proxmox-rrd-api-types = { path = "../proxmox/proxmox-rrd-api-types" }
++proxmox-s3-client = { path = "../proxmox/proxmox-s3-client" }
++proxmox-schema = { path = "../proxmox/proxmox-schema" }
++proxmox-section-config = { path = "../proxmox/proxmox-section-config" }
++proxmox-sendmail = { path = "../proxmox/proxmox-sendmail" }
++proxmox-serde = { path = "../proxmox/proxmox-serde" }
++proxmox-shared-cache = { path = "../proxmox/proxmox-shared-cache" }
++proxmox-shared-memory = { path = "../proxmox/proxmox-shared-memory" }
++proxmox-simple-config = { path = "../proxmox/proxmox-simple-config" }
++proxmox-sortable-macro = { path = "../proxmox/proxmox-sortable-macro" }
++proxmox-subscription = { path = "../proxmox/proxmox-subscription" }
++proxmox-sys = { path = "../proxmox/proxmox-sys" }
++proxmox-syslog-api = { path = "../proxmox/proxmox-syslog-api" }
++proxmox-systemd = { path = "../proxmox/proxmox-systemd" }
++proxmox-tfa = { path = "../proxmox/proxmox-tfa" }
++proxmox-time = { path = "../proxmox/proxmox-time" }
++proxmox-upgrade-checks = { path = "../proxmox/proxmox-upgrade-checks" }
++proxmox-uuid = { path = "../proxmox/proxmox-uuid" }
++proxmox-worker-task = { path = "../proxmox/proxmox-worker-task" }
+ 
+-#proxmox-fuse = {path = "../proxmox-fuse" }
+-#pathpatterns = {path = "../pathpatterns" }
+-#pxar = { path = "../pxar" }
++proxmox-fuse = { path = "../proxmox-fuse" }
++pathpatterns = { path = "../pathpatterns" }
++pxar = { path = "../pxar" }
+ 
+ [features]
+ default = []
+diff --git a/pbs-client/src/pxar/create.rs b/pbs-client/src/pxar/create.rs
+index b1266b1fc..818c6e591 100644
+--- a/pbs-client/src/pxar/create.rs
++++ b/pbs-client/src/pxar/create.rs
+@@ -79,7 +79,7 @@ fn detect_fs_type(fd: RawFd) -> Result<i64, Errno> {
+     Errno::result(res)?;
+     let fs_stat = unsafe { fs_stat.assume_init() };
+ 
+-    Ok(fs_stat.f_type)
++    Ok(fs_stat.f_type as i64)
+ }
+ 
+ fn strip_ascii_whitespace(line: &[u8]) -> &[u8] {
+diff --git a/pbs-client/src/pxar/extract.rs b/pbs-client/src/pxar/extract.rs
+index a1d4eb7c2..45d37dfdf 100644
+--- a/pbs-client/src/pxar/extract.rs
++++ b/pbs-client/src/pxar/extract.rs
+@@ -12,7 +12,10 @@ use std::sync::{Arc, Mutex};
+ use anyhow::{Context, Error, bail, format_err};
+ use bitflags::bitflags;
+ use nix::dir::Dir;
++#[cfg(not(target_os = "android"))]
+ use nix::fcntl::{OFlag, OpenHow, ResolveFlag};
++#[cfg(target_os = "android")]
++use nix::fcntl::OFlag;
+ use nix::sys::stat::Mode;
+ 
+ use pathpatterns::{MatchEntry, MatchList, MatchType};
+@@ -631,11 +634,21 @@ impl Extractor {
+         // and does not follow the final component.
+         let target_dir = match link.parent() {
+             Some(dir) if !dir.as_os_str().is_empty() => {
+-                let how = OpenHow::new()
+-                    .flags(OFlag::O_PATH | OFlag::O_DIRECTORY | OFlag::O_CLOEXEC)
+-                    .resolve(ResolveFlag::RESOLVE_BENEATH | ResolveFlag::RESOLVE_NO_SYMLINKS);
+-                let fd = nix::fcntl::openat2(root.as_raw_fd(), dir, how)
+-                    .with_context(|| format!("failed to open hardlink target directory {dir:?}"))?;
++                #[cfg(not(target_os = "android"))]
++                let fd = {
++                    let how = OpenHow::new()
++                        .flags(OFlag::O_PATH | OFlag::O_DIRECTORY | OFlag::O_CLOEXEC)
++                        .resolve(ResolveFlag::RESOLVE_BENEATH | ResolveFlag::RESOLVE_NO_SYMLINKS);
++                    nix::fcntl::openat2(root.as_raw_fd(), dir, how)
++                        .with_context(|| format!("failed to open hardlink target directory {dir:?}"))?
++                };
++                #[cfg(target_os = "android")]
++                let fd = nix::fcntl::openat(
++                    Some(root.as_raw_fd()),
++                    dir,
++                    OFlag::O_PATH | OFlag::O_DIRECTORY | OFlag::O_CLOEXEC,
++                    Mode::empty(),
++                ).with_context(|| format!("failed to open hardlink target directory {dir:?}"))?;
+                 Some(unsafe { OwnedFd::from_raw_fd(fd) })
+             }
+             _ => None,
+diff --git a/pbs-datastore/src/fixed_index.rs b/pbs-datastore/src/fixed_index.rs
+index ee94eae9c..d24947399 100644
+--- a/pbs-datastore/src/fixed_index.rs
++++ b/pbs-datastore/src/fixed_index.rs
+@@ -387,6 +387,28 @@ impl FixedIndexWriter {
+ 
+         nix::unistd::ftruncate(&self.file, new_size)?;
+ 
++        #[cfg(target_os = "android")]
++        let new_index = unsafe {
++            unsafe extern "C" {
++                fn mremap(
++                    old_address: *mut std::ffi::c_void,
++                    old_size: usize,
++                    new_size: usize,
++                    flags: std::os::raw::c_int,
++                ) -> *mut std::ffi::c_void;
++            }
++            let res = mremap(
++                index_addr.as_ptr(),
++                old_size as usize,
++                new_size as usize,
++                1, // MREMAP_MAYMOVE
++            );
++            if res == libc::MAP_FAILED {
++                return Err(std::io::Error::last_os_error().into());
++            }
++            std::ptr::NonNull::new_unchecked(res)
++        };
++        #[cfg(not(target_os = "android"))]
+         let new_index = unsafe {
+             nix::sys::mman::mremap(
+                 index_addr,
+diff --git a/pbs-tools/src/lib.rs b/pbs-tools/src/lib.rs
+index dc55366b6..993a04843 100644
+--- a/pbs-tools/src/lib.rs
++++ b/pbs-tools/src/lib.rs
+@@ -23,6 +23,7 @@ pub mod sha;
+ /// running backup jobs. We measured a reduction by a factor of 10-20 in experiments and see much
+ /// less erratic behavior in the overall's runtime RSS size.
+ pub fn setup_libc_malloc_opts() {
++    #[cfg(target_env = "gnu")]
+     unsafe {
+         libc::mallopt(libc::M_MMAP_THRESHOLD, 4096 * 32);
+     }

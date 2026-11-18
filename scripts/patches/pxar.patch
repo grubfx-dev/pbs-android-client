@@ -1,0 +1,13 @@
+diff --git a/src/format/mod.rs b/src/format/mod.rs
+index e9b9ac9..38f0771 100644
+--- a/src/format/mod.rs
++++ b/src/format/mod.rs
+@@ -690,7 +690,7 @@ pub struct Device {
+     pub minor: u64,
+ }
+ 
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_os = "android"))]
+ impl Device {
+     /// Get a `dev_t` value for this device.
+     #[rustfmt::skip]
