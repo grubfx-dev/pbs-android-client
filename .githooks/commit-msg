@@ -1,4 +1,4 @@
-commit und #!/usr/bin/env sh
+#!/usr/bin/env sh
 # Lightweight KISS Conventional Commits check (no Node/npm required)
 COMMIT_MSG_FILE="$1"
 FIRST_LINE=$(head -n 1 "$COMMIT_MSG_FILE")
