@@ -142,7 +142,7 @@ index 67245fede..db495e860 100644
  [features]
  default = []
 diff --git a/pbs-client/src/pxar/create.rs b/pbs-client/src/pxar/create.rs
-index b1266b1fc..818c6e591 100644
+index b1266b1fc..bf0bfcf9f 100644
 --- a/pbs-client/src/pxar/create.rs
 +++ b/pbs-client/src/pxar/create.rs
 @@ -79,7 +79,7 @@ fn detect_fs_type(fd: RawFd) -> Result<i64, Errno> {
@@ -154,6 +154,33 @@ index b1266b1fc..818c6e591 100644
  }
  
  fn strip_ascii_whitespace(line: &[u8]) -> &[u8] {
+@@ -1538,7 +1538,7 @@ fn get_fcaps(
+             Ok(())
+         }
+         Err(Errno::ENODATA) => Ok(()),
+-        Err(Errno::EOPNOTSUPP) => {
++        Err(Errno::EOPNOTSUPP | Errno::EACCES | Errno::EPERM) => {
+             fs_feature_flags.remove(Flags::WITH_FCAPS);
+             Ok(())
+         }
+@@ -1561,7 +1561,7 @@ fn get_xattr_fcaps_acl(
+ 
+     let xattrs = match xattr::flistxattr(fd) {
+         Ok(names) => names,
+-        Err(Errno::EOPNOTSUPP) => {
++        Err(Errno::EOPNOTSUPP | Errno::EACCES | Errno::EPERM) => {
+             fs_feature_flags.remove(Flags::WITH_XATTRS);
+             return Ok(());
+         }
+@@ -1597,7 +1597,7 @@ fn get_xattr_fcaps_acl(
+                 .xattrs
+                 .push(pxar::format::XAttr::new(attr.to_bytes(), data)),
+             Err(Errno::ENODATA) => (), // it got removed while we were iterating...
+-            Err(Errno::EOPNOTSUPP) => (), // shouldn't be possible so just ignore this
++            Err(Errno::EOPNOTSUPP | Errno::EACCES | Errno::EPERM) => (), // shouldn't be possible so just ignore this
+             Err(Errno::EBADF) => (),   // symlinks, shouldn't be able to reach this either
+             Err(Errno::E2BIG) => {
+                 match skip_e2big_xattr {
 diff --git a/pbs-client/src/pxar/extract.rs b/pbs-client/src/pxar/extract.rs
 index a1d4eb7c2..45d37dfdf 100644
 --- a/pbs-client/src/pxar/extract.rs
@@ -196,6 +223,25 @@ index a1d4eb7c2..45d37dfdf 100644
                  Some(unsafe { OwnedFd::from_raw_fd(fd) })
              }
              _ => None,
+diff --git a/pbs-client/src/pxar/metadata.rs b/pbs-client/src/pxar/metadata.rs
+index 89649ec3a..994b139ec 100644
+--- a/pbs-client/src/pxar/metadata.rs
++++ b/pbs-client/src/pxar/metadata.rs
+@@ -366,7 +366,13 @@ fn apply_quota_project_id(flags: Flags, fd: RawFd, metadata: &Metadata) -> Resul
+ pub(crate) fn errno_is_unsupported(errno: Errno) -> bool {
+     matches!(
+         errno,
+-        Errno::ENOTTY | Errno::ENOSYS | Errno::EBADF | Errno::EOPNOTSUPP | Errno::EINVAL
++        Errno::ENOTTY
++            | Errno::ENOSYS
++            | Errno::EBADF
++            | Errno::EOPNOTSUPP
++            | Errno::EINVAL
++            | Errno::EACCES
++            | Errno::EPERM
+     )
+ }
+ 
 diff --git a/pbs-datastore/src/fixed_index.rs b/pbs-datastore/src/fixed_index.rs
 index ee94eae9c..d24947399 100644
 --- a/pbs-datastore/src/fixed_index.rs

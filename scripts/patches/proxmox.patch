@@ -337,6 +337,28 @@ index ea2b6061..f354a110 100644
  unsafe extern "C" {
      pub fn sd_journal_stream_fd(
          identifier: *const c_uchar,
+diff --git a/proxmox-time/src/posix.rs b/proxmox-time/src/posix.rs
+index a14f5b40..c248c4dc 100644
+--- a/proxmox-time/src/posix.rs
++++ b/proxmox-time/src/posix.rs
+@@ -248,7 +248,7 @@ pub fn epoch_to_rfc3339_utc(epoch: i64) -> Result<String, Error> {
+         bail!("epoch_to_rfc3339_utc: wrong year '{year}'");
+     }
+ 
+-    strftime("%010FT%TZ", &gmtime)
++    strftime("%FT%TZ", &gmtime)
+ }
+ 
+ /// Convert Unix epoch into RFC3339 local time with TZ
+@@ -277,7 +277,7 @@ pub fn epoch_to_rfc3339(epoch: i64) -> Result<String, Error> {
+     let hours = mins / 60;
+     let mins = mins % 60;
+ 
+-    let mut s = strftime("%10FT%T", &localtime)?;
++    let mut s = strftime("%FT%T", &localtime)?;
+     s.push(prefix);
+     let _ = write!(s, "{hours:02}:{mins:02}");
+ 
 diff --git a/proxmox-uuid/src/lib_uuid_bindings.rs b/proxmox-uuid/src/lib_uuid_bindings.rs
 index e39847e4..7300a543 100644
 --- a/proxmox-uuid/src/lib_uuid_bindings.rs

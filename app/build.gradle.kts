@@ -3,18 +3,44 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val envMap = mutableMapOf<String, String>()
+val envContent = providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull
+if (envContent != null) {
+    envContent.lineSequence().forEach { rawLine ->
+        val line = rawLine.trim()
+        if (line.isNotEmpty() && !line.startsWith("#") && line.contains("=")) {
+            val key = line.substringBefore("=").trim()
+            val value = line.substringAfter("=").trim().removeSurrounding("\"").removeSurrounding("'")
+            envMap[key] = value
+        }
+    }
+}
+
+fun envBuildConfigStr(key: String, default: String = ""): String {
+    val escaped = (envMap[key] ?: default)
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+    return "\"$escaped\""
+}
+
 android {
-    namespace = "at.pbs.androidclient"
+    namespace = "dev.grubfx.pbs.android.client"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "at.pbs.androidclient"
+        applicationId = "dev.grubfx.pbs.android.client"
         minSdk = 33
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "PBS_REPOSITORY", envBuildConfigStr("PBS_REPOSITORY"))
+        buildConfigField("String", "PBS_NAMESPACE", envBuildConfigStr("PBS_NAMESPACE"))
+        buildConfigField("String", "PBS_BACKUP_ID", envBuildConfigStr("PBS_BACKUP_ID", "android-device"))
+        buildConfigField("String", "PBS_SECRET_TOKEN", envBuildConfigStr("PBS_SECRET_TOKEN"))
+        buildConfigField("String", "PBS_FINGERPRINT", envBuildConfigStr("PBS_FINGERPRINT"))
     }
 
     buildTypes {
@@ -32,6 +58,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
