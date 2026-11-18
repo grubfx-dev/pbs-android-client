@@ -3,18 +3,88 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val envMap = mutableMapOf<String, String>()
+val envContent = providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull
+if (envContent != null) {
+    envContent.lineSequence().forEach { rawLine ->
+        val line = rawLine.trim()
+        if (line.isNotEmpty() && !line.startsWith("#") && line.contains("=")) {
+            val key = line.substringBefore("=").trim()
+            val value = line.substringAfter("=").trim().removeSurrounding("\"").removeSurrounding("'")
+            envMap[key] = value
+        }
+    }
+}
+
+fun envBuildConfigStr(key: String, default: String = ""): String {
+    val escaped = (envMap[key] ?: default)
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+    return "\"$escaped\""
+}
+
+val semanticVersion: String =
+    providers.environmentVariable("PBS_VERSION")
+        .orElse(providers.gradleProperty("appVersion"))
+        .orElse("0.1.0")
+        .get()
+
+/**
+ * Turns the semantic version into the numeric version code Android uses:
+ * major * 10_000 + minor * 100 + patch (e.g. 0.1.0 -> 100).
+ */
+fun versionCodeOf(version: String): Int {
+    val parts = version
+        .removePrefix("v")
+        .substringBefore('-')
+        .substringBefore('+')
+        .split('.')
+        .map { it.toIntOrNull() ?: 0 }
+
+    val major = parts.getOrElse(0) { 0 }
+    val minor = parts.getOrElse(1) { 0 }
+    val patch = parts.getOrElse(2) { 0 }
+    return (major * 10_000 + minor * 100 + patch).coerceAtLeast(1)
+}
+
 android {
-    namespace = "at.pbs.androidclient"
+    namespace = "dev.grubfx.pbs.android.client"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "at.pbs.androidclient"
+        applicationId = "dev.grubfx.pbs.android.client"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionCodeOf(semanticVersion)
+        versionName = semanticVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "PBS_REPOSITORY", envBuildConfigStr("PBS_REPOSITORY"))
+        buildConfigField("String", "PBS_NAMESPACE", envBuildConfigStr("PBS_NAMESPACE"))
+        buildConfigField("String", "PBS_BACKUP_ID", envBuildConfigStr("PBS_BACKUP_ID", "android-device"))
+        buildConfigField("String", "PBS_SECRET_TOKEN", envBuildConfigStr("PBS_SECRET_TOKEN"))
+        buildConfigField("String", "PBS_FINGERPRINT", envBuildConfigStr("PBS_FINGERPRINT"))
+    }
+
+    signingConfigs {
+        create("release") {
+            val storePath = providers.environmentVariable("PBS_KEYSTORE_PATH")
+                .orElse(providers.gradleProperty("release.storeFile"))
+                .orNull
+            if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+                storeFile = file(storePath)
+                storePassword = providers.environmentVariable("PBS_KEYSTORE_PASSWORD")
+                    .orElse(providers.gradleProperty("release.storePassword"))
+                    .orNull
+                keyAlias = providers.environmentVariable("PBS_KEY_ALIAS")
+                    .orElse(providers.gradleProperty("release.keyAlias"))
+                    .orNull
+                keyPassword = providers.environmentVariable("PBS_KEY_PASSWORD")
+                    .orElse(providers.gradleProperty("release.keyPassword"))
+                    .orNull
+            }
+        }
     }
 
     buildTypes {
@@ -24,6 +94,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.findByName("release")
+                ?.takeIf { it.storeFile != null }
+                ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -32,6 +105,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

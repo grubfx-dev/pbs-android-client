@@ -1,0 +1,374 @@
+diff --git a/proxmox-compression/src/tar.rs b/proxmox-compression/src/tar.rs
+index 0ec531ff..f3119a51 100644
+--- a/proxmox-compression/src/tar.rs
++++ b/proxmox-compression/src/tar.rs
+@@ -242,16 +242,16 @@ where
+                     .await?;
+             } else if file_type.is_block_device() {
+                 header.set_entry_type(EntryType::Block);
+-                header.set_device_major(unsafe { libc::major(dev) })?;
+-                header.set_device_minor(unsafe { libc::minor(dev) })?;
++                header.set_device_major(unsafe { libc::major(dev) } as u32)?;
++                header.set_device_minor(unsafe { libc::minor(dev) } as u32)?;
+                 header.set_cksum();
+                 encoder
+                     .add_entry(&mut header, entry_path_no_base, tokio::io::empty())
+                     .await?;
+             } else if file_type.is_char_device() {
+                 header.set_entry_type(EntryType::Char);
+-                header.set_device_major(unsafe { libc::major(dev) })?;
+-                header.set_device_minor(unsafe { libc::minor(dev) })?;
++                header.set_device_major(unsafe { libc::major(dev) } as u32)?;
++                header.set_device_minor(unsafe { libc::minor(dev) } as u32)?;
+                 header.set_cksum();
+                 encoder
+                     .add_entry(&mut header, entry_path_no_base, tokio::io::empty())
+diff --git a/proxmox-router/src/cli/text_table.rs b/proxmox-router/src/cli/text_table.rs
+index 58988e3a..ec9e0eac 100644
+--- a/proxmox-router/src/cli/text_table.rs
++++ b/proxmox-router/src/cli/text_table.rs
+@@ -257,10 +257,13 @@ impl TableFormatOptions {
+         let empty_cstr = c"";
+ 
+         use std::ffi::CStr;
++        #[cfg(not(target_os = "android"))]
+         let encoding = unsafe {
+             libc::setlocale(libc::LC_CTYPE, empty_cstr.as_ptr());
+             CStr::from_ptr(libc::nl_langinfo(libc::CODESET))
+         };
++        #[cfg(target_os = "android")]
++        let encoding = c"UTF-8";
+ 
+         if encoding != c"UTF-8" {
+             me.ascii_delimiters = true;
+diff --git a/proxmox-shared-memory/src/raw_shared_mutex.rs b/proxmox-shared-memory/src/raw_shared_mutex.rs
+index 3056299d..cbceaf32 100644
+--- a/proxmox-shared-memory/src/raw_shared_mutex.rs
++++ b/proxmox-shared-memory/src/raw_shared_mutex.rs
+@@ -27,16 +27,27 @@ impl RawSharedMutex {
+                 libc::PTHREAD_MUTEX_NORMAL,
+             ))
+             .unwrap();
+-            cvt_nz(libc::pthread_mutexattr_setpshared(
+-                attr.0.as_mut_ptr(),
+-                libc::PTHREAD_PROCESS_SHARED,
+-            ))
+-            .unwrap();
+-            cvt_nz(libc::pthread_mutexattr_setrobust(
+-                attr.0.as_mut_ptr(),
+-                libc::PTHREAD_MUTEX_ROBUST,
+-            ))
+-            .unwrap();
++            #[cfg(not(target_os = "android"))]
++            {
++                cvt_nz(libc::pthread_mutexattr_setpshared(
++                    attr.0.as_mut_ptr(),
++                    libc::PTHREAD_PROCESS_SHARED,
++                ))
++                .unwrap();
++                cvt_nz(libc::pthread_mutexattr_setrobust(
++                    attr.0.as_mut_ptr(),
++                    libc::PTHREAD_MUTEX_ROBUST,
++                ))
++                .unwrap();
++            }
++            #[cfg(target_os = "android")]
++            {
++                cvt_nz(libc::pthread_mutexattr_setpshared(
++                    attr.0.as_mut_ptr(),
++                    1, // PTHREAD_PROCESS_SHARED on Android
++                ))
++                .unwrap();
++            }
+             cvt_nz(libc::pthread_mutex_init(self.inner.get(), attr.0.as_ptr())).unwrap();
+         }
+     }
+@@ -44,6 +55,7 @@ impl RawSharedMutex {
+     #[inline]
+     pub unsafe fn lock(&self) {
+         let mut r = unsafe { libc::pthread_mutex_lock(self.inner.get()) };
++        #[cfg(not(target_os = "android"))]
+         if r == libc::EOWNERDEAD {
+             r = unsafe { libc::pthread_mutex_consistent(self.inner.get()) };
+         }
+@@ -60,6 +72,7 @@ impl RawSharedMutex {
+     #[inline]
+     pub unsafe fn try_lock(&self) -> bool {
+         let mut r = unsafe { libc::pthread_mutex_trylock(self.inner.get()) };
++        #[cfg(not(target_os = "android"))]
+         if r == libc::EOWNERDEAD {
+             r = unsafe { libc::pthread_mutex_consistent(self.inner.get()) };
+         }
+diff --git a/proxmox-sys/src/crypt.rs b/proxmox-sys/src/crypt.rs
+index 24abf9f6..1534df00 100644
+--- a/proxmox-sys/src/crypt.rs
++++ b/proxmox-sys/src/crypt.rs
+@@ -37,7 +37,7 @@ struct CryptData {
+ 
+ /// Encrypt a password - see man crypt(3)
+ pub fn crypt(password: &[u8], salt: &[u8]) -> Result<String, Error> {
+-    #[link(name = "crypt")]
++    #[cfg_attr(not(target_os = "android"), link(name = "crypt"))]
+     unsafe extern "C" {
+         #[link_name = "crypt_r"]
+         fn __crypt_r(
+@@ -86,7 +86,7 @@ pub fn crypt(password: &[u8], salt: &[u8]) -> Result<String, Error> {
+ /// crypt(5)`)
+ /// - `rbytes`: The byte slice that contains cryptographically random bytes for generating the salt
+ pub fn crypt_gensalt(prefix: &str, count: u64, rbytes: &[u8]) -> Result<String, Error> {
+-    #[link(name = "crypt")]
++    #[cfg_attr(not(target_os = "android"), link(name = "crypt"))]
+     unsafe extern "C" {
+         #[link_name = "crypt_gensalt_rn"]
+         fn __crypt_gensalt_rn(
+diff --git a/proxmox-sys/src/fs/acl.rs b/proxmox-sys/src/fs/acl.rs
+index cc26baa6..3059c634 100644
+--- a/proxmox-sys/src/fs/acl.rs
++++ b/proxmox-sys/src/fs/acl.rs
+@@ -53,7 +53,8 @@ mod constants {
+ }
+ pub use constants::*;
+ 
+-#[link(name = "acl")]
++#[cfg(not(target_os = "android"))]
++#[cfg_attr(not(target_os = "android"), link(name = "acl"))]
+ unsafe extern "C" {
+     fn acl_get_file(path: *const c_char, acl_type: ACLType) -> *mut c_void;
+     fn acl_set_file(path: *const c_char, acl_type: ACLType, acl: *mut c_void) -> c_int;
+@@ -78,18 +79,65 @@ pub struct ACL {
+     ptr: *mut c_void,
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ impl Drop for ACL {
+     fn drop(&mut self) {
+-        let ret = unsafe { acl_free(self.ptr) };
+-        if ret != 0 {
+-            panic!(
+-                "invalid pointer encountered while dropping ACL - {}",
+-                Errno::last()
+-            );
++        if !self.ptr.is_null() {
++            let ret = unsafe { acl_free(self.ptr) };
++            if ret != 0 {
++                panic!(
++                    "invalid pointer encountered while dropping ACL - {}",
++                    Errno::last()
++                );
++            }
+         }
+     }
+ }
+ 
++#[cfg(target_os = "android")]
++impl ACL {
++    pub fn init(_count: usize) -> Result<ACL, nix::errno::Errno> {
++        Ok(ACL { ptr: std::ptr::null_mut() })
++    }
++
++    pub fn get_file<P: AsRef<Path>>(_path: P, _acl_type: ACLType) -> Result<ACL, nix::errno::Errno> {
++        Err(nix::errno::Errno::ENOTSUP)
++    }
++
++    pub fn set_file<P: NixPath + ?Sized>(&self, _path: &P, _acl_type: ACLType) -> nix::Result<()> {
++        Err(nix::errno::Errno::ENOTSUP)
++    }
++
++    pub fn get_fd(_fd: RawFd) -> Result<ACL, nix::errno::Errno> {
++        Err(nix::errno::Errno::ENOTSUP)
++    }
++
++    pub fn create_entry(&mut self) -> Result<ACLEntry<'_>, nix::errno::Errno> {
++        Err(nix::errno::Errno::ENOTSUP)
++    }
++
++    pub fn is_valid(&self) -> bool {
++        false
++    }
++
++    pub fn entries(self) -> ACLEntriesIterator {
++        ACLEntriesIterator {
++            acl: self,
++            current: 0,
++        }
++    }
++
++    pub fn add_entry_full(
++        &mut self,
++        _tag: ACLTag,
++        _qualifier: Option<u64>,
++        _permissions: u64,
++    ) -> Result<(), nix::errno::Errno> {
++        Ok(())
++    }
++}
++
++#[cfg(not(target_os = "android"))]
+ impl ACL {
+     pub fn init(count: usize) -> Result<ACL, nix::errno::Errno> {
+         let ptr = unsafe { acl_init(count as i32 as c_int) };
+@@ -178,6 +226,29 @@ pub struct ACLEntry<'a> {
+     _phantom: PhantomData<&'a mut ()>,
+ }
+ 
++#[cfg(target_os = "android")]
++impl ACLEntry<'_> {
++    pub fn get_tag_type(&self) -> Result<ACLTag, nix::errno::Errno> {
++        Err(nix::errno::Errno::ENOTSUP)
++    }
++    pub fn set_tag_type(&mut self, _tag: ACLTag) -> Result<(), nix::errno::Errno> {
++        Ok(())
++    }
++    pub fn get_permissions(&self) -> Result<u64, nix::errno::Errno> {
++        Ok(0)
++    }
++    pub fn set_permissions(&mut self, permissions: u64) -> Result<u64, nix::errno::Errno> {
++        Ok(permissions)
++    }
++    pub fn get_qualifier(&self) -> Result<u64, nix::errno::Errno> {
++        Err(nix::errno::Errno::ENOTSUP)
++    }
++    pub fn set_qualifier(&mut self, _qualifier: u64) -> Result<(), nix::errno::Errno> {
++        Ok(())
++    }
++}
++
++#[cfg(not(target_os = "android"))]
+ impl ACLEntry<'_> {
+     pub fn get_tag_type(&self) -> Result<ACLTag, nix::errno::Errno> {
+         let mut tag = ACL_UNDEFINED_TAG;
+@@ -279,6 +350,16 @@ pub struct ACLEntriesIterator {
+     current: c_int,
+ }
+ 
++#[cfg(target_os = "android")]
++impl<'a> Iterator for &'a mut ACLEntriesIterator {
++    type Item = ACLEntry<'a>;
++
++    fn next(&mut self) -> Option<Self::Item> {
++        None
++    }
++}
++
++#[cfg(not(target_os = "android"))]
+ impl<'a> Iterator for &'a mut ACLEntriesIterator {
+     type Item = ACLEntry<'a>;
+ 
+diff --git a/proxmox-sys/src/fs/file.rs b/proxmox-sys/src/fs/file.rs
+index 4b7cfa8a..ca993aa5 100644
+--- a/proxmox-sys/src/fs/file.rs
++++ b/proxmox-sys/src/fs/file.rs
+@@ -324,7 +324,7 @@ pub fn atomic_open_or_create_file<P: AsRef<Path>>(
+                 c_file_name.as_ptr(),
+                 libc::AT_FDCWD,
+                 new_path.as_ptr(),
+-                libc::RENAME_NOREPLACE,
++                libc::RENAME_NOREPLACE as u32,
+             )) {
+                 Err(Errno::EINVAL) => (), // dumb file system, try `link`+`unlink`
+                 other => return other,
+diff --git a/proxmox-sys/src/fs/mod.rs b/proxmox-sys/src/fs/mod.rs
+index 6cda6326..210e3d78 100644
+--- a/proxmox-sys/src/fs/mod.rs
++++ b/proxmox-sys/src/fs/mod.rs
+@@ -148,6 +148,9 @@ pub struct FileSystemInformation {
+     /// the type of the filesystem (see statfs64(2))
+     pub fs_type: i64,
+     /// the filesystem id
++    #[cfg(target_os = "android")]
++    pub fs_id: libc::__fsid_t,
++    #[cfg(not(target_os = "android"))]
+     pub fs_id: libc::fsid_t,
+ }
+ 
+@@ -170,7 +173,7 @@ pub fn fs_info<P: ?Sized + nix::NixPath>(path: &P) -> nix::Result<FileSystemInfo
+         available: stat.f_bavail * block_size,
+         total_inodes: stat.f_files,
+         free_inodes: stat.f_ffree,
+-        fs_type: stat.f_type,
++        fs_type: stat.f_type as i64,
+         fs_id: stat.f_fsid,
+     })
+ }
+diff --git a/proxmox-sys/src/linux/procfs/mountinfo.rs b/proxmox-sys/src/linux/procfs/mountinfo.rs
+index ed0b81ed..2f893f92 100644
+--- a/proxmox-sys/src/linux/procfs/mountinfo.rs
++++ b/proxmox-sys/src/linux/procfs/mountinfo.rs
+@@ -33,13 +33,13 @@ pub struct Device {
+ impl Device {
+     pub fn from_dev_t(dev: stat::dev_t) -> Self {
+         Self {
+-            major: stat::major(dev) as u32,
+-            minor: stat::minor(dev) as u32,
++            major: unsafe { libc::major(dev) } as u32,
++            minor: unsafe { libc::minor(dev) } as u32,
+         }
+     }
+ 
+     pub fn into_dev_t(self) -> stat::dev_t {
+-        stat::makedev(u64::from(self.major), u64::from(self.minor))
++        unsafe { libc::makedev(self.major, self.minor) }
+     }
+ }
+ 
+diff --git a/proxmox-sys/src/linux/timer.rs b/proxmox-sys/src/linux/timer.rs
+index bb01dc81..aa5b61ce 100644
+--- a/proxmox-sys/src/linux/timer.rs
++++ b/proxmox-sys/src/linux/timer.rs
+@@ -69,7 +69,7 @@ struct InternalTimerT(u32);
+ type TimerT = *mut InternalTimerT;
+ 
+ // These wrappers are defined in -lrt.
+-#[link(name = "rt")]
++#[cfg_attr(not(target_os = "android"), link(name = "rt"))]
+ unsafe extern "C" {
+     fn timer_create(clockid: clockid_t, evp: *mut libc::sigevent, timer: *mut TimerT) -> c_int;
+     fn timer_delete(timer: TimerT) -> c_int;
+diff --git a/proxmox-systemd/src/sys.rs b/proxmox-systemd/src/sys.rs
+index ea2b6061..f354a110 100644
+--- a/proxmox-systemd/src/sys.rs
++++ b/proxmox-systemd/src/sys.rs
+@@ -9,7 +9,7 @@ pub struct sd_id128_t {
+     pub bytes: [u8; 16],
+ }
+ 
+-#[link(name = "systemd")]
++#[cfg_attr(not(target_os = "android"), link(name = "systemd"))]
+ unsafe extern "C" {
+     pub fn sd_journal_stream_fd(
+         identifier: *const c_uchar,
+diff --git a/proxmox-time/src/posix.rs b/proxmox-time/src/posix.rs
+index a14f5b40..c248c4dc 100644
+--- a/proxmox-time/src/posix.rs
++++ b/proxmox-time/src/posix.rs
+@@ -248,7 +248,7 @@ pub fn epoch_to_rfc3339_utc(epoch: i64) -> Result<String, Error> {
+         bail!("epoch_to_rfc3339_utc: wrong year '{year}'");
+     }
+ 
+-    strftime("%010FT%TZ", &gmtime)
++    strftime("%FT%TZ", &gmtime)
+ }
+ 
+ /// Convert Unix epoch into RFC3339 local time with TZ
+@@ -277,7 +277,7 @@ pub fn epoch_to_rfc3339(epoch: i64) -> Result<String, Error> {
+     let hours = mins / 60;
+     let mins = mins % 60;
+ 
+-    let mut s = strftime("%10FT%T", &localtime)?;
++    let mut s = strftime("%FT%T", &localtime)?;
+     s.push(prefix);
+     let _ = write!(s, "{hours:02}:{mins:02}");
+ 
+diff --git a/proxmox-uuid/src/lib_uuid_bindings.rs b/proxmox-uuid/src/lib_uuid_bindings.rs
+index e39847e4..7300a543 100644
+--- a/proxmox-uuid/src/lib_uuid_bindings.rs
++++ b/proxmox-uuid/src/lib_uuid_bindings.rs
+@@ -2,7 +2,7 @@ use std::fmt;
+ 
+ use crate::Uuid;
+ 
+-#[link(name = "uuid")]
++#[cfg_attr(not(target_os = "android"), link(name = "uuid"))]
+ unsafe extern "C" {
+     pub fn uuid_generate(out: *mut [u8; 16]);
+     fn uuid_unparse_lower(input: *const [u8; 16], out: *mut u8);

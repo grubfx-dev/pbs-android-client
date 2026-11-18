@@ -1,0 +1,20 @@
+[submodule "native/proxmox-backup"]
+	path = native/proxmox-backup
+	url = https://git.proxmox.com/git/proxmox-backup.git
+	ignore = dirty
+[submodule "native/proxmox"]
+	path = native/proxmox
+	url = https://git.proxmox.com/git/proxmox.git
+	ignore = dirty
+[submodule "native/pathpatterns"]
+	path = native/pathpatterns
+	url = https://git.proxmox.com/git/pathpatterns.git
+	ignore = dirty
+[submodule "native/pxar"]
+	path = native/pxar
+	url = https://git.proxmox.com/git/pxar.git
+	ignore = dirty
+[submodule "native/proxmox-fuse"]
+	path = native/proxmox-fuse
+	url = https://git.proxmox.com/git/proxmox-fuse.git
+	ignore = dirty

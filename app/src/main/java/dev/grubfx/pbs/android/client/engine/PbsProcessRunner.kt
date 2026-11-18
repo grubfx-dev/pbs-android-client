@@ -1,7 +1,7 @@
-package at.pbs.androidclient.engine
+package dev.grubfx.pbs.android.client.engine
 
 import android.content.Context
-import at.pbs.androidclient.data.ExcludeGenerator
+import dev.grubfx.pbs.android.client.data.ExcludeGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -39,20 +39,54 @@ class PbsProcessRunner(private val context: Context) {
             return "Binary missing at ${binaryFile.absolutePath}"
         }
         return try {
-            val pb = ProcessBuilder(binaryFile.absolutePath, "version")
-            setupEnvironment(pb, "")
+            val pb = ProcessBuilder(binaryFile.absolutePath, "version").apply {
+                redirectErrorStream(true)
+                setupEnvironment(this, "")
+            }
             val process = pb.start()
-            val output = process.inputStream.bufferedReader().readText()
-            process.waitFor()
-            output.ifBlank { "Version check returned empty output." }
+            val output = process.inputStream.bufferedReader().readText().trim()
+            val exitCode = process.waitFor()
+            if (output.isNotBlank()) output else "Version check finished (exit $exitCode)."
         } catch (e: Exception) {
             "Execution failed: ${e.message}"
         }
     }
 
+    fun testConnection(config: PbsRunnerConfig): Flow<String> = flow {
+        if (!binaryFile.exists()) {
+            emit("Error: Binary not found at ${binaryFile.absolutePath}")
+            return@flow
+        }
+        if (config.repository.isBlank()) {
+            emit("Error: PBS Repository ist leer. Bitte unter 'Server & Token' oder in `.env` eintragen.")
+            return@flow
+        }
+
+        val cmd = mutableListOf(
+            binaryFile.absolutePath,
+            "snapshot",
+            "list",
+            "--repository",
+            config.repository,
+        )
+        if (config.namespace.isNotBlank()) {
+            cmd.add("--ns")
+            cmd.add(config.namespace)
+        }
+
+        emit("$ proxmox-backup-client snapshot list --repository ${config.repository}" +
+            (if (config.namespace.isNotBlank()) " --ns ${config.namespace}" else ""))
+
+        executeCommandFlow(cmd, config).collect { emit(it) }
+    }.flowOn(Dispatchers.IO)
+
     fun runBackup(config: PbsRunnerConfig): Flow<String> = flow {
         if (!binaryFile.exists()) {
             emit("Error: Binary not found at ${binaryFile.absolutePath}")
+            return@flow
+        }
+        if (config.repository.isBlank()) {
+            emit("Error: PBS Repository ist leer. Bitte unter 'Server & Token' oder in `.env` eintragen.")
             return@flow
         }
 
@@ -61,10 +95,14 @@ class PbsProcessRunner(private val context: Context) {
             "backup",
             "storage.pxar:/storage/emulated/0",
             "--repository", config.repository,
-            "--ns", config.namespace,
-            "--backup-id", config.backupId,
+            "--backup-id", config.backupId.ifBlank { "android-device" },
             "--change-detection-mode", "metadata",
         )
+
+        if (config.namespace.isNotBlank()) {
+            cmd.add("--ns")
+            cmd.add(config.namespace)
+        }
 
         val excludeArgs = ExcludeGenerator.buildExcludeArgs(config.userExcludedFolders)
         cmd.addAll(excludeArgs)
@@ -76,6 +114,13 @@ class PbsProcessRunner(private val context: Context) {
             cmd.add("encrypt")
         }
 
+        emit("==> Starte Backup nach ${config.repository} (ns=${config.namespace.ifBlank { "<root>" }}, id=${config.backupId})")
+        emit("==> Ausgeschlossene Nutzer-Ordner (${config.userExcludedFolders.size}): ${config.userExcludedFolders.sorted().joinToString(", ").ifBlank { "keine" }}")
+
+        executeCommandFlow(cmd, config).collect { emit(it) }
+    }.flowOn(Dispatchers.IO)
+
+    private fun executeCommandFlow(cmd: List<String>, config: PbsRunnerConfig): Flow<String> = flow {
         val pb = ProcessBuilder(cmd).apply {
             directory(filesDir)
             redirectErrorStream(true)
@@ -94,9 +139,9 @@ class PbsProcessRunner(private val context: Context) {
             val exitCode = process.waitFor()
             emit("Process finished with exit code: $exitCode")
         } catch (e: Exception) {
-            emit("Backup error: ${e.message}")
+            emit("Execution error: ${e.message}")
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     private fun setupEnvironment(pb: ProcessBuilder, secretToken: String, fingerprint: String = "") {
         pb.environment().apply {

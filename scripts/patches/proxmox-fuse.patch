@@ -1,0 +1,137 @@
+diff --git a/build.rs b/build.rs
+index f9dd5f1..21628aa 100644
+--- a/build.rs
++++ b/build.rs
+@@ -2,6 +2,11 @@ use std::env;
+ use std::process::Command;
+ 
+ fn main() {
++    let target = env::var("TARGET").unwrap_or_default();
++    if target.contains("android") {
++        return;
++    }
++
+     let ccflags = Command::new("pkgconf")
+         .arg("--cflags")
+         .arg("fuse3")
+diff --git a/src/sys.rs b/src/sys.rs
+index 186b0ec..f08c398 100644
+--- a/src/sys.rs
++++ b/src/sys.rs
+@@ -58,6 +58,7 @@ impl<'a> From<&'a [*const c_char]> for FuseArgs<'a> {
+     }
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ #[rustfmt::skip]
+ #[link(name = "fuse3")]
+ unsafe extern "C" {
+@@ -85,6 +86,73 @@ unsafe extern "C" {
+     pub fn fuse_session_receive_buf(session: ConstPtr, buf: Option<&mut FuseBuf>) -> c_int;
+ }
+ 
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_new(_args: Option<&FuseArgs>, _oprs: Option<&Operations>, _size: size_t, _op: ConstPtr) -> MutPtr { std::ptr::null_mut() }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_fd(_session: ConstPtr) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_mount(_session: ConstPtr, _mountpoint: StrPtr) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_unmount(_session: ConstPtr) {}
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_destroy(_session: ConstPtr) {}
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_attr(_req: Request, _attr: Option<&libc::stat>, _timeout: f64) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_err(_req: Request, _errno: c_int) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_buf(_req: Request, _buf: *const c_char, _size: size_t) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_iov(_req: Request, _iov: *const std::io::IoSlice<'_>, _count: c_int) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_entry(_req: Request, _entry: Option<&EntryParam>) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_create(_req: Request, _entry: Option<&EntryParam>, _file_info: *const FuseFileInfo) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_open(_req: Request, _file_info: *const FuseFileInfo) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_xattr(_req: Request, _size: size_t) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_readlink(_req: Request, _link: StrPtr) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_none(_req: Request) {}
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_write(_req: Request, _count: libc::size_t) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_reply_statfs(_req: Request, _stbuf: *const libc::statvfs) -> c_int { -1 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_req_userdata(_req: Request) -> MutPtr { std::ptr::null_mut() }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_add_direntry_plus(_req: Request, _buf: MutStrPtr, _bufsize: size_t, _name: StrPtr, _stbuf: Option<&EntryParam>, _off: c_int) -> size_t { 0 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_add_direntry(_req: Request, _buf: MutStrPtr, _bufsize: size_t, _name: StrPtr, _stbuf: Option<&libc::stat>, _off: c_int) -> size_t { 0 }
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_process_buf(_session: ConstPtr, _buf: Option<&FuseBuf>) {}
++#[cfg(target_os = "android")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fuse_session_receive_buf(_session: ConstPtr, _buf: Option<&mut FuseBuf>) -> c_int { -1 }
++
+ // Generate a `const Operations::DEFAULT` we can use as `..DEFAULT` when not implementing every
+ // single call.
+ macro_rules! default_to_none {
+@@ -250,6 +318,25 @@ pub struct FuseFileInfo {
+     pub(crate) poll_events: u32,
+ }
+ 
++#[cfg(target_os = "android")]
++impl FuseFileInfo {
++    pub fn set_writepage(&mut self, _value: bool) {}
++    pub fn get_writepage(&mut self) -> bool { false }
++    pub fn set_direct_io(&mut self, _value: bool) {}
++    pub fn get_direct_io(&mut self) -> bool { false }
++    pub fn set_flush(&mut self, _value: bool) {}
++    pub fn get_flush(&mut self) -> bool { false }
++    pub fn set_nonseekable(&mut self, _value: bool) {}
++    pub fn get_nonseekable(&mut self) -> bool { false }
++    pub fn set_flock_release(&mut self, _value: bool) {}
++    pub fn get_flock_release(&mut self) -> bool { false }
++    pub fn set_cache_readdir(&mut self, _value: bool) {}
++    pub fn get_cache_readdir(&mut self) -> bool { false }
++    pub fn set_noflush(&mut self, _value: bool) {}
++    pub fn get_noflush(&mut self) -> bool { false }
++}
++
++#[cfg(not(target_os = "android"))]
+ macro_rules! fuse_file_info_accessors {
+     ($(($flag:ident, $glue_set:ident, $glue_get:ident, $rust_set:ident, $rust_get:ident))+) => {
+         #[link(name = "glue", kind = "static")]
+@@ -284,7 +371,7 @@ macro_rules! fuse_file_info_accessors {
+     };
+ }
+ 
+-#[rustfmt::skip]
++#[cfg(not(target_os = "android"))]
+ fuse_file_info_accessors! {
+     (writepage,     glue_set_ffi_writepage,     glue_get_ffi_writepage,     set_writepage,     get_writepage)
+     (direct_io,     glue_set_ffi_direct_io,     glue_get_ffi_direct_io,     set_direct_io,     get_direct_io)

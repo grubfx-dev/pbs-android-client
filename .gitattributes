@@ -1,6 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto eol=lf
-
 # Text files
 *.kt text eol=lf
 *.java text eol=lf
@@ -11,10 +10,9 @@
 *.md text eol=lf
 *.toml text eol=lf
 *.json text eol=lf
-
 # Binary files
 *.png binary
 *.jpg binary
 *.jar binary
-*.so binary
+*.so filter=lfs diff=lfs merge=lfs -text
 gradlew text eol=lf executable

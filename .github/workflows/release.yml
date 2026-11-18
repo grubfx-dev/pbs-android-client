@@ -1,0 +1,121 @@
+name: Android Release
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          lfs: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Calculate Semantic Version
+        id: version
+        uses: paulhatch/semantic-version@v6
+        with:
+          tag_prefix: ""
+          major_pattern: "/!:|BREAKING CHANGE:/"
+          minor_pattern: "/feat(\\(.+\\))?:/"
+          version_format: "${major}.${minor}.${patch}"
+          bump_each_commit: false
+
+      - name: Resolve Build Version & Tag
+        id: meta
+        run: |
+          BASE_VER="${{ steps.version.outputs.version }}"
+          # Ensure minimum starting version is 0.1.0 (versionCode 100)
+          if [ "$BASE_VER" = "0.0.0" ] || [ "$BASE_VER" = "0.0.1" ]; then
+            BASE_VER="0.1.0"
+          fi
+
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            APP_VERSION="${BASE_VER}"
+            RELEASE_TAG="${BASE_VER}"
+            RELEASE_TITLE="Release ${BASE_VER}"
+            IS_PRERELEASE="false"
+          else
+            APP_VERSION="${BASE_VER}-dev.${{ github.run_number }}"
+            RELEASE_TAG="dev-${BASE_VER}.${{ github.run_number }}"
+            RELEASE_TITLE="Pre-Release ${APP_VERSION}"
+            IS_PRERELEASE="true"
+          fi
+
+          echo "base_version=${BASE_VER}" >> "$GITHUB_OUTPUT"
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "release_title=${RELEASE_TITLE}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${APP_VERSION} (tag: ${RELEASE_TAG}, prerelease: ${IS_PRERELEASE})"
+
+      - name: Decode Release Keystore (if configured)
+        if: env.RELEASE_KEYSTORE_BASE64 != ''
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          echo "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "PBS_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build Release APK
+        env:
+          PBS_VERSION: ${{ steps.meta.outputs.app_version }}
+          PBS_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          PBS_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          PBS_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: ${{ steps.meta.outputs.release_title }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          files: app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Open or Update Pull Request (develop -> main)
+        if: github.ref == 'refs/heads/develop'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_VERSION: ${{ steps.meta.outputs.base_version }}
+          PRE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          PR_TITLE="chore(release): ${NEXT_VERSION}"
+          PR_BODY="Automated release PR for **${NEXT_VERSION}** (built from pre-release \`${PRE_TAG}\`).
+
+          Merging this pull request into \`main\` will automatically build and publish the stable **${NEXT_VERSION}** release."
+
+          EXISTING_PR=$(gh pr list --base main --head develop --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Updating existing PR #$EXISTING_PR..."
+            gh pr edit "$EXISTING_PR" --title "$PR_TITLE" --body "$PR_BODY"
+          else
+            echo "Creating new PR from develop to main..."
+            gh pr create --base main --head develop --title "$PR_TITLE" --body "$PR_BODY"
+          fi

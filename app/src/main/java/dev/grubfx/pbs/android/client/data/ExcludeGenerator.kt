@@ -1,13 +1,18 @@
-package at.pbs.androidclient.data
+package dev.grubfx.pbs.android.client.data
 
 import java.io.File
 
 object ExcludeGenerator {
     val MANDATORY_EXCLUDES = listOf(
+        "/Android/data",
         "/Android/data/**",
+        "/Android/obb",
         "/Android/obb/**",
+        "/Android/sandbox",
         "/Android/sandbox/**",
+        "/.thumbnails",
         "/.thumbnails/**",
+        "**/Trash",
         "**/Trash/**",
         "**/.trashed-*",
     )
@@ -32,6 +37,8 @@ object ExcludeGenerator {
         }
 
         userExcludedFolders.forEach { folderName ->
+            args.add("--exclude")
+            args.add("/$folderName")
             args.add("--exclude")
             args.add("/$folderName/**")
         }

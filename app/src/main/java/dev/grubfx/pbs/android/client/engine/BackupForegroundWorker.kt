@@ -1,4 +1,4 @@
-package at.pbs.androidclient.engine
+package dev.grubfx.pbs.android.client.engine
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 
 class BackupForegroundWorker(
     private val context: Context,
@@ -20,18 +21,30 @@ class BackupForegroundWorker(
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     override suspend fun doWork(): Result {
-        val repository = inputData.getString("repository") ?: return Result.failure()
-        val namespace = inputData.getString("namespace") ?: ""
-        val backupId = inputData.getString("backupId") ?: "android-device"
-        val secretToken = inputData.getString("secretToken") ?: ""
-        val fingerprint = inputData.getString("fingerprint") ?: ""
+        val savedConfig = PbsConfigRepository(context).loadConfig()
+
+        val repository = inputData.getString("repository")?.takeIf { it.isNotBlank() }
+            ?: savedConfig.repository
+        if (repository.isBlank()) {
+            return Result.failure()
+        }
+
+        val namespace = inputData.getString("namespace") ?: savedConfig.namespace
+        val backupId = inputData.getString("backupId")?.takeIf { it.isNotBlank() }
+            ?: savedConfig.backupId
+        val secretToken = inputData.getString("secretToken")?.takeIf { it.isNotBlank() }
+            ?: savedConfig.secretToken
+        val fingerprint = inputData.getString("fingerprint") ?: savedConfig.fingerprint
+        val excludedFolders = inputData.getStringArray("excludedFolders")?.toSet()
+            ?: savedConfig.userExcludedFolders
 
         val wakeLock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).run {
             newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PBSBackup::WakeLock").apply {
-                acquire(10 * 60 * 1000L /* 10 minutes */)
+                acquire(60 * 60 * 1000L /* 60 minutes */)
             }
         }
 
+        var lastExitLine = ""
         try {
             setForeground(createForegroundInfo("Starting PBS Backup..."))
 
@@ -41,16 +54,24 @@ class BackupForegroundWorker(
                 backupId = backupId,
                 secretToken = secretToken,
                 fingerprint = fingerprint,
+                userExcludedFolders = excludedFolders,
             )
 
             val runner = PbsProcessRunner(context)
             runner.runBackup(config).collect { logLine ->
-                if (logLine.contains("%") || logLine.startsWith("Upload")) {
+                if (logLine.startsWith("Process finished with exit code:")) {
+                    lastExitLine = logLine
+                }
+                if (logLine.contains("%") || logLine.startsWith("Upload") || logLine.startsWith("processed")) {
                     notificationManager.notify(NOTIFICATION_ID, createNotification(logLine))
                 }
             }
 
-            return Result.success()
+            return if (lastExitLine.endsWith(" 0")) {
+                Result.success()
+            } else {
+                Result.failure()
+            }
         } catch (_: Exception) {
             return Result.failure()
         } finally {
