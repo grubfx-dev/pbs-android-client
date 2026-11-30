@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,8 +28,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
@@ -47,7 +48,7 @@ fun ServerConfigTab(
     var repository by remember(config) { mutableStateOf(config.repository) }
     var namespace by remember(config) { mutableStateOf(config.namespace) }
     var backupId by remember(config) { mutableStateOf(config.backupId) }
-    var token by remember(secretToken) { mutableStateOf(secretToken) }
+    val tokenState = remember(secretToken) { TextFieldState(secretToken) }
     var fingerprint by remember(config) { mutableStateOf(config.fingerprint) }
     var showSecret by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("") }
@@ -96,11 +97,14 @@ fun ServerConfigTab(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        OutlinedTextField(
-            value = token,
-            onValueChange = { token = it },
+        OutlinedSecureTextField(
+            state = tokenState,
             label = { Text(stringResource(R.string.field_secret)) },
-            visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
+            textObfuscationMode = if (showSecret) {
+                TextObfuscationMode.Visible
+            } else {
+                TextObfuscationMode.Hidden
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             trailingIcon = {
                 TextButton(onClick = { showSecret = !showSecret }) {
@@ -113,7 +117,6 @@ fun ServerConfigTab(
                     )
                 }
             },
-            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -140,7 +143,7 @@ fun ServerConfigTab(
                             backupId = backupId.trim().ifBlank { "android-device" },
                             fingerprint = fingerprint.trim(),
                         ),
-                        token.trim(),
+                        tokenState.text.toString().trim(),
                     )
                     statusMessage = "saved"
                 },

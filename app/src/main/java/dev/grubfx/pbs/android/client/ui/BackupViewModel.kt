@@ -127,9 +127,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun checkVersion() {
         val app = getApplication<Application>()
-        appendLogLine(
-            "==> ${app.getString(R.string.log_native_binary_version)}:" + runner.checkVersion()
-        )
+        appendLogLine("==> ${app.getString(R.string.log_native_binary_version)}:")
+        viewModelScope.launch {
+            runner.checkVersionFlow().collect { line ->
+                appendLogLine(line)
+            }
+        }
     }
 
     fun testConnection() = runJob { runner.testConnection(it) }

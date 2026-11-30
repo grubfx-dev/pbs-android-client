@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_title">Proxmox Backup Client</string>
 
     <!-- Tabs -->
@@ -8,7 +8,6 @@
     <string name="tab_folders">Ordner (%1$d)</string>
 
     <!-- Language menu -->
-    <string name="action_more_options">Weitere Optionen</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
 
@@ -29,7 +28,6 @@
     <string name="action_test_snapshots">Test (Snapshots)</string>
     <string name="action_start_backup">Backup jetzt starten</string>
     <string name="action_stop_backup">Backup abbrechen</string>
-    <string name="action_backup_running">Läuft…</string>
     <string name="action_clear_log">Log leeren</string>
     <string name="label_live_output">Live CLI Output (libpbsclient.so):</string>
     <string name="log_idle_hint">Bereit. Klicke auf „Binary Version“, „Test (Snapshots)“ oder „Backup jetzt starten“.</string>
@@ -40,15 +38,15 @@
     <string name="field_repository">PBS Repository</string>
     <string name="placeholder_repository">user@pbs!token@100.x.y.z:datastore</string>
     <string name="hint_repository_format">Format: user@realm!token@tailscale-ip:datastore</string>
-    <string name="field_namespace">Namespace (--ns)</string>
+    <string name="field_namespace" tools:ignore="TypographyDashes">Namespace (--ns)</string>
     <string name="placeholder_namespace">z. B. android-test</string>
     <string name="hint_namespace">Isolierter Namespace auf dem Datastore</string>
-    <string name="field_backup_id">Backup-ID (--backup-id)</string>
+    <string name="field_backup_id" tools:ignore="TypographyDashes">Backup-ID (--backup-id)</string>
 
     <string name="hint_backup_id">Name des Geräts im PBS Snapshot (host/&lt;backup-id&gt;)</string>
     <string name="field_secret">API Token Secret / Passwort (PBS_PASSWORD)</string>
     <string name="field_fingerprint">TLS Fingerprint (PBS_FINGERPRINT)</string>
-    <string name="placeholder_fingerprint">aa:bb:cc:dd:...</string>
+    <string name="placeholder_fingerprint">aa:bb:cc:dd:&#8230;</string>
     <string name="hint_fingerprint">SHA-256 Fingerprint des PBS-Servers (bei selbstsigniertem Zertifikat)</string>
     <string name="action_show_secret">Zeigen</string>
     <string name="action_hide_secret">Verbergen</string>
@@ -59,7 +57,7 @@
 
     <!-- Folders -->
     <string name="title_folders">Ordner in /storage/emulated/0</string>
-    <string name="hint_folders">Angehakte Ordner werden gesichert. Abgewählte Ordner werden per --exclude übersprungen.</string>
+    <string name="hint_folders" tools:ignore="TypographyDashes">Angehakte Ordner werden gesichert. Abgewählte Ordner werden per --exclude übersprungen.</string>
     <string name="action_grant_scan">All Files Access freigeben, um Ordner zu scannen</string>
     <string name="action_select_all">Alle auswählen</string>
     <string name="action_deselect_all">Alle abwählen</string>

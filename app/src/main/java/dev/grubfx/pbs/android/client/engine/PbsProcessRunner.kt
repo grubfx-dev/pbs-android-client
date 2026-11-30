@@ -67,6 +67,12 @@ class PbsProcessRunner(private val context: Context) {
     private val storageRoot: File
         get() = Environment.getExternalStorageDirectory()
 
+    /**
+     * Checks the version of the native binary.
+     *
+     * The call blocks while the child process runs, so it must never be invoked from the main
+     * thread. Use [checkVersionFlow] for a suspend friendly variant.
+     */
     fun checkVersion(): String {
         if (!binaryFile.exists()) {
             return context.getString(R.string.error_binary_missing, binaryFile.absolutePath)
@@ -95,13 +101,47 @@ class PbsProcessRunner(private val context: Context) {
         }
     }
 
+    /**
+     * Version check that runs the child process on the IO dispatcher.
+     */
+    fun checkVersionFlow(): Flow<String> = flow {
+        if (!binaryFile.exists()) {
+            emit(context.getString(R.string.error_binary_missing, binaryFile.absolutePath))
+            return@flow
+        }
+        val pb = ProcessBuilder(binaryFile.absolutePath, "version").apply {
+            redirectErrorStream(true)
+            setupEnvironment(this, "")
+        }
+
+        var process: Process? = null
+        try {
+            val proc = pb.start().also { process = it }
+            val output = proc.inputStream.bufferedReader().readText().trim()
+            val exitCode = proc.waitFor()
+            emit(
+                output.ifBlank { context.getString(R.string.version_check_finished, exitCode) },
+            )
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            emit(context.getString(R.string.error_execution_failed, e.message.orEmpty()))
+        } finally {
+            process?.let {
+                if (it.isAlive) {
+                    it.destroyForcibly()
+                }
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
     fun testConnection(config: PbsRunnerConfig): Flow<String> = flow {
         if (!binaryFile.exists()) {
             emit(context.getString(R.string.error_binary_not_found, binaryFile.absolutePath))
             return@flow
         }
-        val connection = config.connection
-        if (connection.repository.isBlank()) {
+        val repository = config.connection.repository
+        val namespace = config.connection.namespace
+        if (repository.isBlank()) {
             emit(context.getString(R.string.error_repository_empty))
             return@flow
         }
@@ -111,15 +151,17 @@ class PbsProcessRunner(private val context: Context) {
             "snapshot",
             "list",
             "--repository",
-            connection.repository,
+            repository,
         )
-        if (connection.namespace.isNotBlank()) {
+        if (namespace.isNotBlank()) {
             cmd.add("--ns")
-            cmd.add(connection.namespace)
+            cmd.add(namespace)
         }
 
-        emit("$ proxmox-backup-client snapshot list --repository ${connection.repository}" +
-            (if (connection.namespace.isNotBlank()) " --ns ${connection.namespace}" else ""))
+        emit(
+            "$ proxmox-backup-client snapshot list --repository $repository" +
+                (if (namespace.isNotBlank()) " --ns $namespace" else ""),
+        )
 
         executeCommandFlow(cmd, config).collect { emit(it) }
     }.flowOn(Dispatchers.IO)
