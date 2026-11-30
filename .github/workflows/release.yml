@@ -40,12 +40,17 @@ jobs:
         uses: paulhatch/semantic-version@v6
         with:
           tag_prefix: ""
-          # Breaking change: a "!" after the type/scope or an explicit BREAKING CHANGE footer.
+          # A breaking change is marked with "!" after the type/scope or with an explicit
+          # BREAKING CHANGE footer. The footer only lives in the commit body, so the body
+          # has to be searched as well.
           major_pattern: "/!:|BREAKING CHANGE:/"
+          search_commit_body: true
           # Minor bump for every feature commit.
           minor_pattern: "/feat(\\([a-zA-Z0-9_.-]+\\))?!?:/"
-          # Patch bump for every fix commit.
-          patch_pattern: "/^fix(\\([a-zA-Z0-9_.-]+\\))?!?:/"
+          # Documentation, refactoring, chore, release and merge commits must not bump the
+          # version at all. Otherwise the merge of main back into develop would trigger a
+          # new release, which would merge main back into develop again and loop forever.
+          ignore_commits_pattern: "/^(Merge |Revert )|^((docs|style|refactor|test|build|ci|chore|revert|perf)(\\([a-zA-Z0-9_.-]+\\))?!?:)/"
           version_format: "${major}.${minor}.${patch}"
           bump_each_commit: false
 

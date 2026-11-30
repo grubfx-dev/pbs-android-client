@@ -19,13 +19,19 @@ determines the section, `feat` bumps the minor and `fix` the patch version.
 ### Changed
 - The release workflow now merges `main` back into `develop` instead of force pushing it, so
   the individual conventional commits survive a release.
-- The semantic version patterns are now explicit: `feat` bumps the minor, `fix` the patch and
-  a breaking change the major version.
+- The semantic version calculation is now explicit and correct: `feat` bumps the minor, `fix`
+  the patch and a breaking change the major version.
+- Documentation, refactoring, chore, release and merge commits no longer bump the version.
 - The commit message hook rejects descriptions that end with a period and requires a
   `BREAKING CHANGE:` footer for breaking changes.
 
 ### Fixed
-- Nothing yet.
+- The version calculation no longer uses the unsupported `patch_pattern` input, which GitHub
+  silently ignored.
+- The commit body is now searched for the `BREAKING CHANGE:` marker, so breaking changes in the
+  footer are detected.
+- The release workflow no longer triggers a new release for the merge of `main` back into
+  `develop`, which caused an endless release loop.
 
 ### Removed
 - Nothing yet.
