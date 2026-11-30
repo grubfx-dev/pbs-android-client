@@ -3,6 +3,7 @@ package dev.grubfx.pbs.android.client.engine
 import android.content.Context
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,7 +20,13 @@ data class PbsRunnerConfig(
     val fingerprint: String = "",
     val encryptionKeyPath: String? = null,
     val userExcludedFolders: Set<String> = emptySet(),
-)
+) {
+    /** Redacts the secret token so the configuration can never leak through logs or crash reports. */
+    override fun toString(): String =
+        "PbsRunnerConfig(repository=$repository, namespace=$namespace, " +
+            "backupId=$backupId, secretToken=***, fingerprint=$fingerprint, " +
+            "encryptionKeyPath=$encryptionKeyPath, userExcludedFolders=$userExcludedFolders)"
+}
 
 class PbsProcessRunner(private val context: Context) {
 
@@ -48,12 +55,11 @@ class PbsProcessRunner(private val context: Context) {
             val proc = pb.start().also { process = it }
             val output = proc.inputStream.bufferedReader().readText().trim()
             val exitCode = proc.waitFor()
-            if (output.isNotBlank()) {
-                output
-            } else {
+            output.ifBlank {
                 context.getString(R.string.version_check_finished, exitCode)
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             context.getString(R.string.error_execution_failed, e.message.orEmpty())
         } finally {
             process?.let {
@@ -165,7 +171,9 @@ class PbsProcessRunner(private val context: Context) {
 
             val exitCode = proc.waitFor()
             emit(context.getString(R.string.log_exit_code, exitCode))
+            emit(EXIT_CODE_MARKER + exitCode)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             emit(context.getString(R.string.error_execution, e.message.orEmpty()))
         } finally {
             process?.let {
@@ -190,5 +198,15 @@ class PbsProcessRunner(private val context: Context) {
                 put("PBS_FINGERPRINT", fingerprint)
             }
         }
+    }
+
+    companion object {
+        /**
+         * Locale-independent prefix used to transport the process exit status.
+         *
+         * The marker line is consumed by [BackupForegroundWorker] and filtered out of the
+         * user visible terminal output, so that the result never depends on the UI language.
+         */
+        const val EXIT_CODE_MARKER = "[exit-code]:"
     }
 }

@@ -29,6 +29,7 @@
     <string name="action_binary_version">Binary version</string>
     <string name="action_test_snapshots">Test (snapshots)</string>
     <string name="action_start_backup">Start backup now</string>
+    <string name="action_stop_backup">Stop backup</string>
     <string name="action_backup_running">Running…</string>
     <string name="action_clear_log">Clear log</string>
     <string name="label_live_output">Live CLI output (libpbsclient.so):</string>
@@ -76,7 +77,10 @@
     <string name="log_excluded_folders">Excluded user folders (%1$d): %2$s</string>
     <string name="value_none">none</string>
     <string name="log_exit_code">Process finished with exit code: %1$d</string>
+    <string name="log_backup_cancelled">==> Backup cancelled by user.</string>
     <string name="error_execution">Execution error: %1$s</string>
+    <string name="error_config_load_failed">Could not read the stored PBS configuration. Please enter the server and token again.</string>
+    <string name="error_config_save_failed">Could not save the configuration securely. Please check the device lock screen settings.</string>
 
     <!-- Notifications -->
     <string name="notification_starting">Starting PBS backup…</string>

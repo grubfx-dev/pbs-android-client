@@ -1,6 +1,7 @@
 package dev.grubfx.pbs.android.client.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.Data
@@ -31,7 +32,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private val runner = PbsProcessRunner(application)
     private val workManager = WorkManager.getInstance(application)
 
-    private val _config = MutableStateFlow(configRepo.loadConfig())
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _config = MutableStateFlow(loadConfigSafely())
     val config: StateFlow<PbsRunnerConfig> = _config.asStateFlow()
 
     private val _logLines = MutableStateFlow<List<String>>(emptyList())
@@ -45,6 +49,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _topLevelFolders = MutableStateFlow<List<String>>(emptyList())
     val topLevelFolders: StateFlow<List<String>> = _topLevelFolders.asStateFlow()
+
+    /** Guards against duplicate log entries, the WorkManager progress flow re-emits. */
+    private var lastProgressLog: String? = null
 
     init {
         observeWorkManagerStatus()
@@ -60,11 +67,23 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateConfig(config: PbsRunnerConfig) {
         _config.value = config
-        configRepo.saveConfig(config)
+        try {
+            configRepo.saveConfig(config)
+            _errorMessage.value = null
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save the PBS configuration", e)
+            _errorMessage.value = getApplication<Application>().getString(R.string.error_config_save_failed)
+        }
     }
 
     fun reloadConfigFromEnv() {
-        _config.value = configRepo.resetToEnvDefaults()
+        try {
+            _config.value = configRepo.resetToEnvDefaults()
+            _errorMessage.value = null
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to reload the PBS configuration from the environment", e)
+            _errorMessage.value = getApplication<Application>().getString(R.string.error_config_load_failed)
+        }
     }
 
     fun clearLog() {
@@ -87,11 +106,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _isRunning.value = true
         _logLines.value = emptyList()
 
+        // The secret token is deliberately not part of the work input data:
+        // WorkManager stores input data in plain text inside its internal database.
+        // The worker reads it back from the encrypted PbsConfigRepository instead.
         val inputData = Data.Builder()
             .putString("repository", currentConfig.repository)
             .putString("namespace", currentConfig.namespace)
             .putString("backupId", currentConfig.backupId)
-            .putString("secretToken", currentConfig.secretToken)
             .putString("fingerprint", currentConfig.fingerprint)
             .putStringArray("excludedFolders", currentConfig.userExcludedFolders.toTypedArray())
             .build()
@@ -107,6 +128,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    fun stopBackup() {
+        val app = getApplication<Application>()
+        workManager.cancelUniqueWork(BackupForegroundWorker.UNIQUE_WORK_NAME)
+        appendLogLine(app.getString(R.string.log_backup_cancelled))
+        _isRunning.value = false
+    }
+
     private fun observeWorkManagerStatus() {
         viewModelScope.launch {
             workManager.getWorkInfosForUniqueWorkFlow(BackupForegroundWorker.UNIQUE_WORK_NAME)
@@ -115,7 +143,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     _isRunning.value = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
 
                     val progressLog = info.progress.getString(BackupForegroundWorker.KEY_PROGRESS_LOG)
-                    if (!progressLog.isNullOrBlank()) {
+                    if (!progressLog.isNullOrBlank() && progressLog != lastProgressLog) {
+                        lastProgressLog = progressLog
                         appendLogLine(progressLog)
                     }
                 }
@@ -130,13 +159,24 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 job(currentConfig).collect { line ->
-                    appendLogLine(line)
+                    if (!line.startsWith(PbsProcessRunner.EXIT_CODE_MARKER)) {
+                        appendLogLine(line)
+                    }
                 }
             } finally {
                 _isRunning.value = false
             }
         }
     }
+
+    private fun loadConfigSafely(): PbsRunnerConfig =
+        try {
+            configRepo.loadConfig()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load the PBS configuration", e)
+            _errorMessage.value = getApplication<Application>().getString(R.string.error_config_load_failed)
+            PbsRunnerConfig(repository = "", namespace = "", backupId = "", secretToken = "")
+        }
 
     private fun appendLogLine(line: String) {
         _logLines.update { current ->
@@ -149,6 +189,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     companion object {
+        private const val TAG = "BackupViewModel"
         private const val MAX_LOG_LINES = 1000
     }
 }

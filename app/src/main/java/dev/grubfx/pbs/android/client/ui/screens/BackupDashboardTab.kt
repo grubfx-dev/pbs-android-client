@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,10 +42,12 @@ fun BackupDashboardTab(
     topLevelFolders: List<String>,
     isRunning: Boolean,
     logLines: List<String>,
+    errorMessage: String?,
     onRequestStoragePermission: () -> Unit,
     onCheckVersion: () -> Unit,
     onTestConnection: () -> Unit,
     onStartBackup: () -> Unit,
+    onStopBackup: () -> Unit,
     onClearLogs: () -> Unit,
     onOpenServerTab: () -> Unit,
 ) {
@@ -127,6 +130,14 @@ fun BackupDashboardTab(
                         Text(stringResource(R.string.action_configure_server))
                     }
                 }
+
+                errorMessage?.let { message ->
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
 
@@ -156,18 +167,25 @@ fun BackupDashboardTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(
-                onClick = onStartBackup,
-                enabled = !isRunning && hasAllFilesAccess,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    if (isRunning) {
-                        stringResource(R.string.action_backup_running)
-                    } else {
-                        stringResource(R.string.action_start_backup)
-                    },
-                )
+            if (isRunning) {
+                Button(
+                    onClick = onStopBackup,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_stop_backup))
+                }
+            } else {
+                Button(
+                    onClick = onStartBackup,
+                    enabled = hasAllFilesAccess,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.action_start_backup))
+                }
             }
             if (logLines.isNotEmpty() && !isRunning) {
                 TextButton(onClick = onClearLogs) {

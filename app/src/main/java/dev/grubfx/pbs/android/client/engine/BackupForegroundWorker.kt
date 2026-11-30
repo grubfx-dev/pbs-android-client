@@ -3,16 +3,21 @@ package dev.grubfx.pbs.android.client.engine
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import dev.grubfx.pbs.android.client.MainActivity
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
+import kotlinx.coroutines.CancellationException
 
 class BackupForegroundWorker(
     private val context: Context,
@@ -34,10 +39,12 @@ class BackupForegroundWorker(
         val namespace = inputData.getString("namespace") ?: savedConfig.namespace
         val backupId = inputData.getString("backupId")?.takeIf { it.isNotBlank() }
             ?: savedConfig.backupId
-        val secretToken = inputData.getString("secretToken")?.takeIf { it.isNotBlank() }
-            ?: savedConfig.secretToken
+        // The secret token is intentionally not taken from the work input data:
+        // WorkManager persists input data in plain text inside its internal database.
+        val secretToken = savedConfig.secretToken
         val fingerprint = inputData.getString("fingerprint") ?: savedConfig.fingerprint
-        val excludedFolders = inputData.getStringArray("excludedFolders")?.toSet()
+        val excludedFolders = inputData.getNullableStringArray("excludedFolders")
+            ?.filterNotNull()?.toSet()
             ?: savedConfig.userExcludedFolders
 
         val wakeLock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).run {
@@ -46,7 +53,7 @@ class BackupForegroundWorker(
             }
         }
 
-        var lastExitLine = ""
+        var lastExitCode = -1
         try {
             setForeground(createForegroundInfo(context.getString(R.string.notification_starting)))
 
@@ -61,21 +68,34 @@ class BackupForegroundWorker(
 
             val runner = PbsProcessRunner(context)
             runner.runBackup(config).collect { logLine ->
-                setProgress(workDataOf(KEY_PROGRESS_LOG to logLine))
-                if (logLine.startsWith("Process finished with exit code:")) {
-                    lastExitLine = logLine
+                if (logLine.startsWith(PbsProcessRunner.EXIT_CODE_MARKER)) {
+                    lastExitCode = logLine.removePrefix(PbsProcessRunner.EXIT_CODE_MARKER)
+                        .trim().toIntOrNull() ?: -1
+                } else {
+                    setProgress(workDataOf(KEY_PROGRESS_LOG to logLine))
                 }
-                if (logLine.contains("%") || logLine.startsWith("Upload") || logLine.startsWith("processed")) {
-                    notificationManager.notify(NOTIFICATION_ID, createNotification(logLine))
+
+                // Update notification text with live status
+                val displayMsg = when {
+                    logLine.startsWith("Upload directory") -> context.getString(R.string.notification_starting)
+                    logLine.isNotBlank() -> sanitizeForNotification(logLine)
+                    else -> context.getString(R.string.notification_starting)
+                }
+                try {
+                    notificationManager.notify(NOTIFICATION_ID, createNotification(displayMsg))
+                } catch (_: SecurityException) {
+                    // Notifications may be disabled by the user, ignore silently.
                 }
             }
 
-            return if (lastExitLine.endsWith(" 0")) {
+            return if (lastExitCode == 0) {
                 Result.success()
             } else {
                 Result.failure()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.e(TAG, "PBS backup failed", e)
             return Result.failure()
         } finally {
             if (wakeLock.isHeld) {
@@ -84,6 +104,15 @@ class BackupForegroundWorker(
         }
     }
 
+    /**
+     * Removes internal infrastructure details (repository string, host, token id) from
+     * text that is rendered in the notification shade and therefore visible on the
+     * lock screen of the device.
+     */
+    private fun sanitizeForNotification(line: String): String =
+        line.replace(REPOSITORY_PATTERN, REDACTED)
+            .replace(URL_PATTERN, REDACTED)
+
     private fun createForegroundInfo(message: String): ForegroundInfo {
         createNotificationChannel()
         val notification = createNotification(message)
@@ -91,11 +120,25 @@ class BackupForegroundWorker(
     }
 
     private fun createNotification(message: String): Notification {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentTitle(context.getString(R.string.notification_title))
             .setContentText(message)
-            .setSmallIcon(android.R.drawable.ic_menu_upload)
+            .setSmallIcon(R.drawable.ic_stat_backup)
+            .setContentIntent(pendingIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
     }
 
@@ -103,14 +146,21 @@ class BackupForegroundWorker(
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_LOW,
+            NotificationManager.IMPORTANCE_DEFAULT,
         )
         notificationManager.createNotificationChannel(channel)
     }
 
     companion object {
+        private const val TAG = "BackupForegroundWorker"
         private const val CHANNEL_ID = "pbs_backup_channel"
         private const val NOTIFICATION_ID = 1001
+        private const val REDACTED = "***"
+
+        /** Matches PBS repository strings such as `user@realm!token@host:datastore`. */
+        private val REPOSITORY_PATTERN = Regex("""[\w.+-]+@[\w.-]+![\w.-]+@[\w.-]+:\S+""")
+        private val URL_PATTERN = Regex("""\b[a-zA-Z][\w+.-]*://\S+""")
+
         const val KEY_PROGRESS_LOG = "key_progress_log"
         const val UNIQUE_WORK_NAME = "pbs_backup_foreground_work"
     }
