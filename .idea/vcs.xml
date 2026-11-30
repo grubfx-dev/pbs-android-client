@@ -2,10 +2,5 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/native/pathpatterns" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/native/proxmox" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/native/proxmox-backup" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/native/proxmox-fuse" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/native/pxar" vcs="Git" />
   </component>
 </project>
