@@ -29,18 +29,25 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.grubfx.pbs.android.client.R
-import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
+import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
 
+/**
+ * Editor for the PBS server configuration.
+ *
+ * The API token is handled separately from [config]: it is loaded from the encrypted store
+ * on demand and never kept in the UI state of the parent screen.
+ */
 @Composable
 fun ServerConfigTab(
-    config: PbsRunnerConfig,
-    onSaveConfig: (PbsRunnerConfig) -> Unit,
+    config: PbsConnectionConfig,
+    secretToken: String,
+    onSaveConfig: (PbsConnectionConfig, String) -> Unit,
     onReloadFromEnv: () -> Unit,
 ) {
     var repository by remember(config) { mutableStateOf(config.repository) }
     var namespace by remember(config) { mutableStateOf(config.namespace) }
     var backupId by remember(config) { mutableStateOf(config.backupId) }
-    var secretToken by remember(config) { mutableStateOf(config.secretToken) }
+    var token by remember(secretToken) { mutableStateOf(secretToken) }
     var fingerprint by remember(config) { mutableStateOf(config.fingerprint) }
     var showSecret by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("") }
@@ -90,8 +97,8 @@ fun ServerConfigTab(
         )
 
         OutlinedTextField(
-            value = secretToken,
-            onValueChange = { secretToken = it },
+            value = token,
+            onValueChange = { token = it },
             label = { Text(stringResource(R.string.field_secret)) },
             visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -131,9 +138,9 @@ fun ServerConfigTab(
                             repository = repository.trim(),
                             namespace = namespace.trim(),
                             backupId = backupId.trim().ifBlank { "android-device" },
-                            secretToken = secretToken.trim(),
                             fingerprint = fingerprint.trim(),
-                        )
+                        ),
+                        token.trim(),
                     )
                     statusMessage = "saved"
                 },

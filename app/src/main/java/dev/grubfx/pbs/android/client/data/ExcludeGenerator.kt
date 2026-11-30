@@ -46,7 +46,7 @@ object ExcludeGenerator {
         }
 
         userExcludedFolders.forEach { folderPath ->
-            val cleanPath = folderPath.trimStart('/')
+            val cleanPath = sanitizeExcludePath(folderPath) ?: return@forEach
             args.add("--exclude")
             args.add("/$cleanPath")
             args.add("--exclude")
@@ -54,5 +54,28 @@ object ExcludeGenerator {
         }
 
         return args
+    }
+
+    /**
+     * Normalizes a folder path for use as an exclude pattern.
+     *
+     * Returns null when the path is unsafe. Folder names come from the persisted preferences
+     * and are therefore not fully trusted: traversal sequences and glob meta characters are
+     * rejected so that a crafted name cannot exclude unrelated parts of the backup.
+     */
+    private fun sanitizeExcludePath(folderPath: String): String? {
+        val cleanPath = folderPath.trim().trimStart('/').trimEnd('/')
+        if (cleanPath.isEmpty()) return null
+        if (cleanPath.contains("..")) return null
+        if (cleanPath.contains('*') || cleanPath.contains('?') || cleanPath.contains('[')) return null
+        if (cleanPath.contains('\\') || cleanPath.contains('\n') || cleanPath.contains('\r')) return null
+        // Only allow simple relative paths made of directory names.
+        if (!cleanPath.split('/').all { segment ->
+            segment.isNotEmpty() && segment != "." && segment != ".." &&
+                !segment.startsWith(".")
+        }) {
+            return null
+        }
+        return cleanPath
     }
 }

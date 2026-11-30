@@ -86,4 +86,7 @@
     <string name="notification_starting">Starting PBS backup…</string>
     <string name="notification_title">PBS backup running</string>
     <string name="notification_channel_name">PBS backup operations</string>
+    <string name="notification_backup_succeeded">PBS backup finished successfully</string>
+    <string name="notification_backup_failed">PBS backup failed</string>
+    <string name="hint_notifications_disabled">Notifications are disabled, the backup status is not shown in the status bar.</string>
 </resources>

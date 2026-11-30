@@ -85,4 +85,7 @@
     <string name="notification_starting">PBS Backup wird gestartet…</string>
     <string name="notification_title">PBS Backup läuft</string>
     <string name="notification_channel_name">PBS Backup-Vorgänge</string>
+    <string name="notification_backup_succeeded">PBS Backup erfolgreich abgeschlossen</string>
+    <string name="notification_backup_failed">PBS Backup fehlgeschlagen</string>
+    <string name="hint_notifications_disabled">Benachrichtigungen sind deaktiviert, der Backup-Status wird nicht in der Statusleiste angezeigt.</string>
 </resources>

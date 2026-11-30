@@ -1,6 +1,7 @@
 package dev.grubfx.pbs.android.client.engine
 
 import android.content.Context
+import android.os.Environment
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
 import kotlinx.coroutines.CancellationException
@@ -12,20 +13,37 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 
-data class PbsRunnerConfig(
+/**
+ * Public, non-secret part of the PBS connection.
+ *
+ * This is the model the UI layer works with. It deliberately carries no credential, so it
+ * can be exposed through a StateFlow without leaking the API token into the composable layer
+ * or into the state of a configuration change.
+ */
+data class PbsConnectionConfig(
     val repository: String,
     val namespace: String,
     val backupId: String,
-    val secretToken: String,
     val fingerprint: String = "",
     val encryptionKeyPath: String? = null,
     val userExcludedFolders: Set<String> = emptySet(),
 ) {
+    override fun toString(): String =
+        "PbsConnectionConfig(repository=$repository, namespace=$namespace, " +
+            "backupId=$backupId, fingerprint=$fingerprint, " +
+            "encryptionKeyPath=$encryptionKeyPath, userExcludedFolders=$userExcludedFolders)"
+}
+
+/**
+ * Complete configuration including the credential, only used inside the engine layer.
+ */
+data class PbsRunnerConfig(
+    val connection: PbsConnectionConfig,
+    val secretToken: String,
+) {
     /** Redacts the secret token so the configuration can never leak through logs or crash reports. */
     override fun toString(): String =
-        "PbsRunnerConfig(repository=$repository, namespace=$namespace, " +
-            "backupId=$backupId, secretToken=***, fingerprint=$fingerprint, " +
-            "encryptionKeyPath=$encryptionKeyPath, userExcludedFolders=$userExcludedFolders)"
+        "PbsRunnerConfig(connection=$connection, secretToken=***)"
 }
 
 class PbsProcessRunner(private val context: Context) {
@@ -41,6 +59,13 @@ class PbsProcessRunner(private val context: Context) {
 
     private val tmpDir: File
         get() = File(context.cacheDir, "pbs_tmp").apply { mkdirs() }
+
+    /**
+     * Primary shared storage of the device. Resolved dynamically so that the backup source
+     * always matches the directory the folder scan operates on.
+     */
+    private val storageRoot: File
+        get() = Environment.getExternalStorageDirectory()
 
     fun checkVersion(): String {
         if (!binaryFile.exists()) {
@@ -75,7 +100,8 @@ class PbsProcessRunner(private val context: Context) {
             emit(context.getString(R.string.error_binary_not_found, binaryFile.absolutePath))
             return@flow
         }
-        if (config.repository.isBlank()) {
+        val connection = config.connection
+        if (connection.repository.isBlank()) {
             emit(context.getString(R.string.error_repository_empty))
             return@flow
         }
@@ -85,15 +111,15 @@ class PbsProcessRunner(private val context: Context) {
             "snapshot",
             "list",
             "--repository",
-            config.repository,
+            connection.repository,
         )
-        if (config.namespace.isNotBlank()) {
+        if (connection.namespace.isNotBlank()) {
             cmd.add("--ns")
-            cmd.add(config.namespace)
+            cmd.add(connection.namespace)
         }
 
-        emit("$ proxmox-backup-client snapshot list --repository ${config.repository}" +
-            (if (config.namespace.isNotBlank()) " --ns ${config.namespace}" else ""))
+        emit("$ proxmox-backup-client snapshot list --repository ${connection.repository}" +
+            (if (connection.namespace.isNotBlank()) " --ns ${connection.namespace}" else ""))
 
         executeCommandFlow(cmd, config).collect { emit(it) }
     }.flowOn(Dispatchers.IO)
@@ -103,7 +129,8 @@ class PbsProcessRunner(private val context: Context) {
             emit(context.getString(R.string.error_binary_not_found, binaryFile.absolutePath))
             return@flow
         }
-        if (config.repository.isBlank()) {
+        val connection = config.connection
+        if (connection.repository.isBlank()) {
             emit(context.getString(R.string.error_repository_empty))
             return@flow
         }
@@ -111,23 +138,23 @@ class PbsProcessRunner(private val context: Context) {
         val cmd = mutableListOf(
             binaryFile.absolutePath,
             "backup",
-            "storage.pxar:/storage/emulated/0",
-            "--repository", config.repository,
-            "--backup-id", config.backupId.ifBlank { "android-device" },
+            "storage.pxar:${storageRoot.absolutePath}",
+            "--repository", connection.repository,
+            "--backup-id", connection.backupId.ifBlank { "android-device" },
             "--change-detection-mode", "metadata",
         )
 
-        if (config.namespace.isNotBlank()) {
+        if (connection.namespace.isNotBlank()) {
             cmd.add("--ns")
-            cmd.add(config.namespace)
+            cmd.add(connection.namespace)
         }
 
-        val excludeArgs = ExcludeGenerator.buildExcludeArgs(config.userExcludedFolders)
+        val excludeArgs = ExcludeGenerator.buildExcludeArgs(connection.userExcludedFolders)
         cmd.addAll(excludeArgs)
 
-        if (!config.encryptionKeyPath.isNullOrBlank()) {
+        if (!connection.encryptionKeyPath.isNullOrBlank()) {
             cmd.add("--keyfile")
-            cmd.add(config.encryptionKeyPath)
+            cmd.add(connection.encryptionKeyPath)
             cmd.add("--crypt-mode")
             cmd.add("encrypt")
         }
@@ -135,16 +162,16 @@ class PbsProcessRunner(private val context: Context) {
         emit(
             context.getString(
                 R.string.log_backup_start,
-                config.repository,
-                config.namespace.ifBlank { "<root>" },
-                config.backupId,
+                connection.repository,
+                connection.namespace.ifBlank { "<root>" },
+                connection.backupId,
             ),
         )
         emit(
             context.getString(
                 R.string.log_excluded_folders,
-                config.userExcludedFolders.size,
-                config.userExcludedFolders.sorted().joinToString(", ")
+                connection.userExcludedFolders.size,
+                connection.userExcludedFolders.sorted().joinToString(", ")
                     .ifBlank { context.getString(R.string.value_none) },
             ),
         )
@@ -156,7 +183,7 @@ class PbsProcessRunner(private val context: Context) {
         val pb = ProcessBuilder(cmd).apply {
             directory(filesDir)
             redirectErrorStream(true)
-            setupEnvironment(this, config.secretToken, config.fingerprint)
+            setupEnvironment(this, config.secretToken, config.connection.fingerprint)
         }
 
         var process: Process? = null
@@ -186,11 +213,15 @@ class PbsProcessRunner(private val context: Context) {
 
     private fun setupEnvironment(pb: ProcessBuilder, secretToken: String, fingerprint: String = "") {
         pb.environment().apply {
+            // Do not inherit the environment of the app process, only pass what the CLI needs.
+            clear()
             put("HOME", filesDir.absolutePath)
             put("TMPDIR", tmpDir.absolutePath)
             put("XDG_CACHE_HOME", cacheDir.absolutePath)
             put("XDG_CONFIG_HOME", filesDir.absolutePath)
             put("PROXMOX_BACKUP_CACHE_DIR", cacheDir.absolutePath)
+            // Minimal PATH so the binary can find the system libraries it links against.
+            put("PATH", "/system/bin:/system/xbin:/vendor/bin")
             if (secretToken.isNotBlank()) {
                 put("PBS_PASSWORD", secretToken)
             }
