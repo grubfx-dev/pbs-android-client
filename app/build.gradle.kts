@@ -37,6 +37,18 @@ val semanticVersion: String =
         .get()
 
 /**
+ * True when a release keystore is available.
+ *
+ * Without a keystore (e.g. a fork without the release secrets) the release build falls back
+ * to the debug key so that CI still produces an installable APK instead of failing.
+ */
+val releaseKeystoreConfigured: Boolean =
+    providers.environmentVariable("PBS_KEYSTORE_PATH")
+        .orElse(providers.gradleProperty("release.storeFile"))
+        .map { file(it).exists() }
+        .getOrElse(false)
+
+/**
  * Turns the semantic version into the numeric version code Android uses:
  * major * 10_000 + minor * 100 + patch (e.g. 0.2.0 -> 200).
  */
@@ -96,14 +108,19 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.findByName("release")
-                ?.takeIf { it.storeFile != null }
-                ?: signingConfigs.getByName("debug")
+            signingConfig = if (releaseKeystoreConfigured) {
+                signingConfigs.getByName("release")
+            } else {
+                // No keystore configured (e.g. a fork without the release secrets).
+                // Fall back to the debug key so the CI pipeline still produces an APK.
+                signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {

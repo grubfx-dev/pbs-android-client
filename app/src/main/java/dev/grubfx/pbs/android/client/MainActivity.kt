@@ -3,8 +3,6 @@ package dev.grubfx.pbs.android.client
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
@@ -16,12 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -32,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
 import dev.grubfx.pbs.android.client.ui.BackupViewModel
@@ -45,9 +43,14 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: BackupViewModel by viewModels()
 
+    /** Ensures the notification permission dialog is only shown once per app session. */
+    private var notificationPermissionRequested = false
+
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { _ -> }
+    ) { granted ->
+        viewModel.updateNotificationPermission(granted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,9 +80,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkNotificationPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        viewModel.updateNotificationPermission(granted)
+        if (!granted && !notificationPermissionRequested) {
+            // Only ask once, a permanently denied permission cannot be requested again and
+            // the user is informed through the dashboard hint instead.
+            notificationPermissionRequested = true
             requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -99,14 +108,13 @@ class MainActivity : ComponentActivity() {
     private fun requestStoragePermission() {
         if (!Environment.isExternalStorageManager()) {
             val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                data = Uri.parse("package:$packageName")
+                data = "package:$packageName".toUri()
             }
             startActivity(intent)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PbsClientApp(
     viewModel: BackupViewModel,
@@ -120,6 +128,8 @@ fun PbsClientApp(
     val hasAllFilesAccess by viewModel.hasAllFilesAccess.collectAsStateWithLifecycle()
     val topLevelFolders by viewModel.topLevelFolders.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val secretToken by viewModel.secretToken.collectAsStateWithLifecycle()
+    val hasNotificationPermission by viewModel.hasNotificationPermission.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -139,7 +149,7 @@ fun PbsClientApp(
                         LanguageMenu()
                     },
                 )
-                TabRow(selectedTabIndex = selectedTab) {
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
@@ -147,7 +157,10 @@ fun PbsClientApp(
                     )
                     Tab(
                         selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        onClick = {
+                            selectedTab = 1
+                            viewModel.loadSecretTokenForEditing()
+                        },
                         text = { Text(stringResource(R.string.tab_server_token)) },
                     )
                     Tab(
@@ -175,6 +188,7 @@ fun PbsClientApp(
                     isRunning = isRunning,
                     logLines = logLines,
                     errorMessage = errorMessage,
+                    hasNotificationPermission = hasNotificationPermission,
                     onRequestStoragePermission = onRequestStoragePermission,
                     onCheckVersion = viewModel::checkVersion,
                     onTestConnection = viewModel::testConnection,
@@ -186,6 +200,7 @@ fun PbsClientApp(
 
                 1 -> ServerConfigTab(
                     config = config,
+                    secretToken = secretToken,
                     onSaveConfig = viewModel::updateConfig,
                     onReloadFromEnv = viewModel::reloadConfigFromEnv,
                 )
@@ -197,9 +212,17 @@ fun PbsClientApp(
                     onRequestStoragePermission = onRequestStoragePermission,
                     onRefreshFolders = onRefreshFolders,
                     onUpdateExcludedFolders = { newExcluded ->
-                        viewModel.updateConfig(config.copy(userExcludedFolders = newExcluded))
+                        viewModel.updateConfig(
+                            config.copy(userExcludedFolders = newExcluded),
+                            secretToken,
+                        )
                     },
                 )
+
+                else -> {
+                    // Drop the credential from the UI state when the tab is left.
+                    viewModel.clearSecretToken()
+                }
             }
         }
     }

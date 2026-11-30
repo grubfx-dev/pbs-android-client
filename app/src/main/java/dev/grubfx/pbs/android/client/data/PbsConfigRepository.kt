@@ -8,7 +8,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.core.content.edit
 import dev.grubfx.pbs.android.client.BuildConfig
-import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
+import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
 import java.security.KeyStore
 import java.security.MessageDigest
 import javax.crypto.Cipher
@@ -25,7 +25,10 @@ class PbsConfigRepository(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
 
-    fun loadConfig(): PbsRunnerConfig {
+    /**
+     * Loads the non-secret part of the configuration. Safe to hand out to the UI layer.
+     */
+    fun loadConfig(): PbsConnectionConfig {
         val currentEnvSignature = envSignature()
         val lastEnvSignature = prefs.getString(KEY_ENV_SIGNATURE, null)
         if ((lastEnvSignature != currentEnvSignature) && BuildConfig.PBS_REPOSITORY.isNotBlank()) {
@@ -36,25 +39,31 @@ class PbsConfigRepository(context: Context) {
         val savedRepo = prefs.getString(KEY_REPOSITORY, null)
         val savedNs = prefs.getString(KEY_NAMESPACE, null)
         val savedBackupId = prefs.getString(KEY_BACKUP_ID, null)
-        val encryptedToken = prefs.getString(KEY_SECRET_TOKEN_ENCRYPTED, null)
         val savedFingerprint = prefs.getString(KEY_FINGERPRINT, null)
         val savedExcludes = prefs.getStringSet(KEY_EXCLUDED_FOLDERS, emptySet()) ?: emptySet()
 
-        val decryptedToken = encryptedToken?.let { decryptText(it) }
-
-        return PbsRunnerConfig(
+        return PbsConnectionConfig(
             repository = savedRepo?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_REPOSITORY,
             namespace = savedNs?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_NAMESPACE,
             backupId = savedBackupId?.takeIf { it.isNotBlank() }
                 ?: BuildConfig.PBS_BACKUP_ID.ifBlank { "android-device" },
-            secretToken = decryptedToken?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_SECRET_TOKEN,
             fingerprint = savedFingerprint?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_FINGERPRINT,
             userExcludedFolders = savedExcludes.toSet(),
         )
     }
 
-    fun saveConfig(config: PbsRunnerConfig) {
-        val encryptedToken = encryptText(config.secretToken.trim())
+    /**
+     * Loads the PBS API token. The value is only meant for the engine layer and must never
+     * be exposed through a UI state holder.
+     */
+    fun loadSecretToken(): String {
+        val encryptedToken = prefs.getString(KEY_SECRET_TOKEN_ENCRYPTED, null) ?: return ""
+        val decrypted = decryptText(encryptedToken)
+        return decrypted.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_SECRET_TOKEN
+    }
+
+    fun saveConfig(config: PbsConnectionConfig, secretToken: String) {
+        val encryptedToken = encryptText(secretToken.trim())
 
         prefs.edit {
             putString(KEY_REPOSITORY, config.repository.trim())
@@ -66,17 +75,16 @@ class PbsConfigRepository(context: Context) {
         }
     }
 
-    fun resetToEnvDefaults(): PbsRunnerConfig {
+    fun resetToEnvDefaults(): PbsConnectionConfig {
         val currentExcludes = prefs.getStringSet(KEY_EXCLUDED_FOLDERS, emptySet()) ?: emptySet()
-        val envConfig = PbsRunnerConfig(
+        val envConfig = PbsConnectionConfig(
             repository = BuildConfig.PBS_REPOSITORY,
             namespace = BuildConfig.PBS_NAMESPACE,
             backupId = BuildConfig.PBS_BACKUP_ID.ifBlank { "android-device" },
-            secretToken = BuildConfig.PBS_SECRET_TOKEN,
             fingerprint = BuildConfig.PBS_FINGERPRINT,
             userExcludedFolders = currentExcludes.toSet(),
         )
-        saveConfig(envConfig)
+        saveConfig(envConfig, BuildConfig.PBS_SECRET_TOKEN)
         return envConfig
     }
 

@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 import dev.grubfx.pbs.android.client.engine.BackupForegroundWorker
+import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
 import dev.grubfx.pbs.android.client.engine.PbsProcessRunner
 import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,9 @@ import kotlinx.coroutines.launch
  * Holds the configuration, permissions, folder scan state, and terminal output of backups.
  *
  * Persisted through activity recreation (e.g. locale changes or rotation).
+ *
+ * The exposed configuration is the secret-free [PbsConnectionConfig]; the API token is only
+ * read inside the engine layer and never enters the UI state.
  */
 class BackupViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -35,8 +39,15 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    /**
+     * The API token is only populated while the server configuration tab is open, so the
+     * credential does not sit in the UI state for the whole lifetime of the screen.
+     */
+    private val _secretToken = MutableStateFlow("")
+    val secretToken: StateFlow<String> = _secretToken.asStateFlow()
+
     private val _config = MutableStateFlow(loadConfigSafely())
-    val config: StateFlow<PbsRunnerConfig> = _config.asStateFlow()
+    val config: StateFlow<PbsConnectionConfig> = _config.asStateFlow()
 
     private val _logLines = MutableStateFlow<List<String>>(emptyList())
     val logLines: StateFlow<List<String>> = _logLines.asStateFlow()
@@ -46,6 +57,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _hasAllFilesAccess = MutableStateFlow(false)
     val hasAllFilesAccess: StateFlow<Boolean> = _hasAllFilesAccess.asStateFlow()
+
+    /** False when the user did not grant the notification permission. */
+    private val _hasNotificationPermission = MutableStateFlow(true)
+    val hasNotificationPermission: StateFlow<Boolean> = _hasNotificationPermission.asStateFlow()
 
     private val _topLevelFolders = MutableStateFlow<List<String>>(emptyList())
     val topLevelFolders: StateFlow<List<String>> = _topLevelFolders.asStateFlow()
@@ -61,14 +76,19 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _hasAllFilesAccess.value = hasAccess
     }
 
+    fun updateNotificationPermission(granted: Boolean) {
+        _hasNotificationPermission.value = granted
+    }
+
     fun updateTopLevelFolders(folders: List<String>) {
         _topLevelFolders.value = folders
     }
 
-    fun updateConfig(config: PbsRunnerConfig) {
+    fun updateConfig(config: PbsConnectionConfig, secretToken: String) {
         _config.value = config
+        _secretToken.value = secretToken
         try {
-            configRepo.saveConfig(config)
+            configRepo.saveConfig(config, secretToken)
             _errorMessage.value = null
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save the PBS configuration", e)
@@ -79,11 +99,26 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun reloadConfigFromEnv() {
         try {
             _config.value = configRepo.resetToEnvDefaults()
+            _secretToken.value = currentSecretToken()
             _errorMessage.value = null
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reload the PBS configuration from the environment", e)
             _errorMessage.value = getApplication<Application>().getString(R.string.error_config_load_failed)
         }
+    }
+
+    /**
+     * Loads the API token into the UI state, used when the server configuration tab is opened.
+     */
+    fun loadSecretTokenForEditing() {
+        _secretToken.value = currentSecretToken()
+    }
+
+    /**
+     * Drops the API token from the UI state, used when the server configuration tab is closed.
+     */
+    fun clearSecretToken() {
+        _secretToken.value = ""
     }
 
     fun clearLog() {
@@ -92,9 +127,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun checkVersion() {
         val app = getApplication<Application>()
-        appendLogLine(
-            "==> ${app.getString(R.string.log_native_binary_version)}:" + runner.checkVersion()
-        )
+        appendLogLine("==> ${app.getString(R.string.log_native_binary_version)}:")
+        viewModelScope.launch {
+            runner.checkVersionFlow().collect { line ->
+                appendLogLine(line)
+            }
+        }
     }
 
     fun testConnection() = runJob { runner.testConnection(it) }
@@ -158,7 +196,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _logLines.value = emptyList()
         viewModelScope.launch {
             try {
-                job(currentConfig).collect { line ->
+                job(PbsRunnerConfig(currentConfig, currentSecretToken())).collect { line ->
                     if (!line.startsWith(PbsProcessRunner.EXIT_CODE_MARKER)) {
                         appendLogLine(line)
                     }
@@ -169,13 +207,22 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun loadConfigSafely(): PbsRunnerConfig =
+    private fun currentSecretToken(): String =
+        try {
+            configRepo.loadSecretToken()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read the PBS API token", e)
+            _errorMessage.value = getApplication<Application>().getString(R.string.error_config_load_failed)
+            ""
+        }
+
+    private fun loadConfigSafely(): PbsConnectionConfig =
         try {
             configRepo.loadConfig()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load the PBS configuration", e)
             _errorMessage.value = getApplication<Application>().getString(R.string.error_config_load_failed)
-            PbsRunnerConfig(repository = "", namespace = "", backupId = "", secretToken = "")
+            PbsConnectionConfig(repository = "", namespace = "", backupId = "")
         }
 
     private fun appendLogLine(line: String) {

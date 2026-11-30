@@ -2,7 +2,6 @@ package dev.grubfx.pbs.android.client.data
 
 import android.app.LocaleManager
 import android.content.Context
-import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
 
@@ -27,7 +26,6 @@ object LanguageSwitcher {
     val supportedTags = listOf(TAG_ENGLISH, TAG_GERMAN)
 
     private fun localeManager(context: Context): LocaleManager? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         return context.getSystemService(LocaleManager::class.java)
     }
 

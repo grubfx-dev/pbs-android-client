@@ -33,16 +33,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.grubfx.pbs.android.client.R
-import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
+import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
 
 @Composable
 fun BackupDashboardTab(
     hasAllFilesAccess: Boolean,
-    config: PbsRunnerConfig,
+    config: PbsConnectionConfig,
     topLevelFolders: List<String>,
     isRunning: Boolean,
     logLines: List<String>,
     errorMessage: String?,
+    hasNotificationPermission: Boolean,
     onRequestStoragePermission: () -> Unit,
     onCheckVersion: () -> Unit,
     onTestConnection: () -> Unit,
@@ -136,6 +137,14 @@ fun BackupDashboardTab(
                         text = message,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+
+                if (!hasNotificationPermission) {
+                    Text(
+                        text = stringResource(R.string.hint_notifications_disabled),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }

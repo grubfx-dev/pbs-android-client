@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">PBS Android</string>
     <string name="app_title">Proxmox Backup Client</string>
 
@@ -9,7 +9,6 @@
     <string name="tab_folders">Folders (%1$d)</string>
 
     <!-- Language menu -->
-    <string name="action_more_options">More options</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
 
@@ -30,7 +29,6 @@
     <string name="action_test_snapshots">Test (snapshots)</string>
     <string name="action_start_backup">Start backup now</string>
     <string name="action_stop_backup">Stop backup</string>
-    <string name="action_backup_running">Running…</string>
     <string name="action_clear_log">Clear log</string>
     <string name="label_live_output">Live CLI output (libpbsclient.so):</string>
     <string name="log_idle_hint">Ready. Tap “Binary version”, “Test (snapshots)” or “Start backup now”.</string>
@@ -41,15 +39,15 @@
     <string name="field_repository">PBS repository</string>
     <string name="placeholder_repository">user@pbs!token@100.x.y.z:datastore</string>
     <string name="hint_repository_format">Format: user@realm!token@tailscale-ip:datastore</string>
-    <string name="field_namespace">Namespace (--ns)</string>
+    <string name="field_namespace" tools:ignore="TypographyDashes">Namespace (--ns)</string>
     <string name="placeholder_namespace">e.g. android-test</string>
     <string name="hint_namespace">Isolated namespace on the datastore</string>
-    <string name="field_backup_id">Backup ID (--backup-id)</string>
+    <string name="field_backup_id" tools:ignore="TypographyDashes">Backup ID (--backup-id)</string>
     <string name="placeholder_backup_id" translatable="false">android-device</string>
     <string name="hint_backup_id">Device name inside the PBS snapshot (host/&lt;backup-id&gt;)</string>
     <string name="field_secret">API token secret / password (PBS_PASSWORD)</string>
     <string name="field_fingerprint">TLS fingerprint (PBS_FINGERPRINT)</string>
-    <string name="placeholder_fingerprint">aa:bb:cc:dd:...</string>
+    <string name="placeholder_fingerprint">aa:bb:cc:dd:&#8230;</string>
     <string name="hint_fingerprint">SHA-256 fingerprint of the PBS server (for self-signed certificates)</string>
     <string name="action_show_secret">Show</string>
     <string name="action_hide_secret">Hide</string>
@@ -60,7 +58,7 @@
 
     <!-- Folders -->
     <string name="title_folders">Folders in /storage/emulated/0</string>
-    <string name="hint_folders">Checked folders are backed up. Unchecked folders are skipped via --exclude.</string>
+    <string name="hint_folders" tools:ignore="TypographyDashes">Checked folders are backed up. Unchecked folders are skipped via --exclude.</string>
     <string name="action_grant_scan">Grant All Files Access to scan folders</string>
     <string name="action_select_all">Select all</string>
     <string name="action_deselect_all">Deselect all</string>
@@ -86,4 +84,7 @@
     <string name="notification_starting">Starting PBS backup…</string>
     <string name="notification_title">PBS backup running</string>
     <string name="notification_channel_name">PBS backup operations</string>
+    <string name="notification_backup_succeeded">PBS backup finished successfully</string>
+    <string name="notification_backup_failed">PBS backup failed</string>
+    <string name="hint_notifications_disabled">Notifications are disabled, the backup status is not shown in the status bar.</string>
 </resources>
