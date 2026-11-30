@@ -6,13 +6,45 @@ Native Android client for **Proxmox Backup Server (PBS)**, wrapping the official
 The app streams `/storage/emulated/0` to a PBS datastore over the native PBS HTTP/2 protocol
 (port 8007), using PXAR archives, Zstd compression and content-addressed chunk deduplication.
 
+## Disclaimer
+
+This is an independent community project. It is not affiliated with, endorsed by, or sponsored
+by [Proxmox Server Solutions GmbH](https://www.proxmox.com). Proxmox and Proxmox Backup Server are trademarks of their
+respective owner; the names are used only to describe compatibility.
+
+## Screenshots
+
+<table>
+  <tr>
+    <th>Backup &amp; Log</th>
+    <th>Server &amp; Token</th>
+    <th>Folders</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/01-dashboard.png" alt="Backup and log tab" width="420"></td>
+    <td><img src="docs/screenshots/02-server-and-token.png" alt="Server and token tab" width="420"></td>
+    <td><img src="docs/screenshots/03-folder-selection.png" alt="Folder selection tab" width="420"></td>
+  </tr>
+</table>
+
+The dashboard shows snapshots returned by the native `proxmox-backup-client`. Repository
+credentials and the TLS fingerprint are configured under **Server &amp; Token**. The folder
+screen includes top-level shared-storage folders by default; unchecked folders are passed as
+`--exclude` patterns in addition to Android's mandatory scoped-storage exclusions.
+
 ## Status
 
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 (MVP, no root) | Back up shared storage (`/storage/emulated/0`) | implemented |
-| 2 (root) | APKs, split-APKs, app data (`/data/data`, `/data/user_de/0`) | planned |
-| 3 (root) | Restore pipeline with UID remapping and SELinux restorecon | planned |
+| 2 (root) | APKs, split-APKs, app data (`/data/data`, `/data/user_de/0`) | TBD — likely not feasible |
+| 3 (root) | Restore pipeline with UID remapping and SELinux restorecon | TBD — likely not feasible |
+
+Phases 2 and 3 need root access to read and write `/data/data`, `/data/user_de/0` and
+`/data/app`. Without root Android blocks that path entirely, and even with root the
+approach depends on Magisk/KernelSU mounting semantics and SELinux policy that are not
+guaranteed to work reliably on every device. Whether this is pursued at all is undecided —
+phase 1 is the committed scope.
 
 ## Architecture
 
