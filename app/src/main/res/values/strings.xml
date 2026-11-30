@@ -79,6 +79,8 @@
     <string name="log_exit_code">Process finished with exit code: %1$d</string>
     <string name="log_backup_cancelled">==> Backup cancelled by user.</string>
     <string name="error_execution">Execution error: %1$s</string>
+    <string name="error_config_load_failed">Could not read the stored PBS configuration. Please enter the server and token again.</string>
+    <string name="error_config_save_failed">Could not save the configuration securely. Please check the device lock screen settings.</string>
 
     <!-- Notifications -->
     <string name="notification_starting">Starting PBS backup…</string>

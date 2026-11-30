@@ -119,6 +119,7 @@ fun PbsClientApp(
     val logLines by viewModel.logLines.collectAsStateWithLifecycle()
     val hasAllFilesAccess by viewModel.hasAllFilesAccess.collectAsStateWithLifecycle()
     val topLevelFolders by viewModel.topLevelFolders.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -173,6 +174,7 @@ fun PbsClientApp(
                     topLevelFolders = topLevelFolders,
                     isRunning = isRunning,
                     logLines = logLines,
+                    errorMessage = errorMessage,
                     onRequestStoragePermission = onRequestStoragePermission,
                     onCheckVersion = viewModel::checkVersion,
                     onTestConnection = viewModel::testConnection,

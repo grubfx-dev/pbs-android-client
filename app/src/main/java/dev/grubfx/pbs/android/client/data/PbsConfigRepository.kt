@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import dev.grubfx.pbs.android.client.BuildConfig
 import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -25,14 +26,7 @@ class PbsConfigRepository(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
 
     fun loadConfig(): PbsRunnerConfig {
-        val currentEnvSignature = listOf(
-            BuildConfig.PBS_REPOSITORY,
-            BuildConfig.PBS_NAMESPACE,
-            BuildConfig.PBS_BACKUP_ID,
-            BuildConfig.PBS_SECRET_TOKEN,
-            BuildConfig.PBS_FINGERPRINT,
-        ).joinToString("|")
-
+        val currentEnvSignature = envSignature()
         val lastEnvSignature = prefs.getString(KEY_ENV_SIGNATURE, null)
         if ((lastEnvSignature != currentEnvSignature) && BuildConfig.PBS_REPOSITORY.isNotBlank()) {
             prefs.edit { putString(KEY_ENV_SIGNATURE, currentEnvSignature) }
@@ -86,6 +80,26 @@ class PbsConfigRepository(context: Context) {
         return envConfig
     }
 
+    /**
+     * Digest of the build-time environment values.
+     *
+     * Only the hash is persisted: the raw list contains the PBS secret token, which must
+     * never be written to the unencrypted preferences file. The signature is exclusively
+     * used for equality comparison, so hashing has identical semantics.
+     */
+    private fun envSignature(): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(
+                listOf(
+                    BuildConfig.PBS_REPOSITORY,
+                    BuildConfig.PBS_NAMESPACE,
+                    BuildConfig.PBS_BACKUP_ID,
+                    BuildConfig.PBS_SECRET_TOKEN,
+                    BuildConfig.PBS_FINGERPRINT,
+                ).joinToString("|").toByteArray(Charsets.UTF_8),
+            )
+            .joinToString("") { "%02x".format(it) }
+
     private fun getOrCreateSecretKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
@@ -124,7 +138,7 @@ class PbsConfigRepository(context: Context) {
             Base64.encodeToString(combined, Base64.NO_WRAP)
         } catch (e: Exception) {
             Log.e(TAG, "Encryption failed", e)
-            ""
+            throw TokenUnavailableException("The PBS token could not be encrypted", e)
         }
     }
 
@@ -134,7 +148,7 @@ class PbsConfigRepository(context: Context) {
             val combined = Base64.decode(cipherText, Base64.NO_WRAP)
             if (combined.isEmpty()) return ""
             val ivSize = combined[0].toInt()
-            if (combined.size <= 1 + ivSize) return ""
+            if ((combined.size <= 1 + ivSize)) return ""
 
             val iv = ByteArray(ivSize)
             System.arraycopy(combined, 1, iv, 0, ivSize)
@@ -149,9 +163,16 @@ class PbsConfigRepository(context: Context) {
             String(cipher.doFinal(encryptedBytes), Charsets.UTF_8)
         } catch (e: Exception) {
             Log.e(TAG, "Decryption failed", e)
-            ""
+            // The KeyStore key was invalidated (screen lock change, device reset).
+            // Drop the unusable ciphertext so the persisted state stays consistent.
+            prefs.edit { remove(KEY_SECRET_TOKEN_ENCRYPTED) }
+            throw TokenUnavailableException("The stored PBS token could not be decrypted", e)
         }
     }
+
+    /** Raised when the PBS token can no longer be encrypted or decrypted with the KeyStore key. */
+    class TokenUnavailableException(message: String, cause: Throwable? = null) :
+        Exception(message, cause)
 
     companion object {
         private const val TAG = "PbsConfigRepository"

@@ -42,6 +42,7 @@ fun BackupDashboardTab(
     topLevelFolders: List<String>,
     isRunning: Boolean,
     logLines: List<String>,
+    errorMessage: String?,
     onRequestStoragePermission: () -> Unit,
     onCheckVersion: () -> Unit,
     onTestConnection: () -> Unit,
@@ -128,6 +129,14 @@ fun BackupDashboardTab(
                     TextButton(onClick = onOpenServerTab) {
                         Text(stringResource(R.string.action_configure_server))
                     }
+                }
+
+                errorMessage?.let { message ->
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }

@@ -78,6 +78,8 @@
     <string name="log_exit_code">Prozess beendet mit Exit-Code: %1$d</string>
     <string name="log_backup_cancelled">==> Backup vom Nutzer abgebrochen.</string>
     <string name="error_execution">Ausführungsfehler: %1$s</string>
+    <string name="error_config_load_failed">Die gespeicherte PBS-Konfiguration konnte nicht gelesen werden. Bitte Server und Token erneut eingeben.</string>
+    <string name="error_config_save_failed">Die Konfiguration konnte nicht sicher gespeichert werden. Bitte die Einstellungen der Gerätesperre prüfen.</string>
 
     <!-- Notifications -->
     <string name="notification_starting">PBS Backup wird gestartet…</string>
