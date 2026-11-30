@@ -2,31 +2,27 @@ package dev.grubfx.pbs.android.client.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import android.util.Log
+import androidx.core.content.edit
 import dev.grubfx.pbs.android.client.BuildConfig
 import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * Persists application configuration using Android KeyStore with AES-256-GCM encryption.
+ * Avoids deprecated EncryptedSharedPreferences while securing sensitive tokens.
+ */
 class PbsConfigRepository(context: Context) {
 
-    private val prefs: SharedPreferences = createPreferences(context.applicationContext)
-
-    private fun createPreferences(appContext: Context): SharedPreferences {
-        return try {
-            val masterKey = MasterKey.Builder(appContext)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            EncryptedSharedPreferences.create(
-                appContext,
-                PREFS_FILE_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
-        } catch (_: Exception) {
-            appContext.getSharedPreferences(PREFS_FILE_NAME_FALLBACK, Context.MODE_PRIVATE)
-        }
-    }
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_FILE_NAME, Context.MODE_PRIVATE)
 
     fun loadConfig(): PbsRunnerConfig {
         val currentEnvSignature = listOf(
@@ -38,38 +34,42 @@ class PbsConfigRepository(context: Context) {
         ).joinToString("|")
 
         val lastEnvSignature = prefs.getString(KEY_ENV_SIGNATURE, null)
-        if (lastEnvSignature != currentEnvSignature && BuildConfig.PBS_REPOSITORY.isNotBlank()) {
-            prefs.edit().putString(KEY_ENV_SIGNATURE, currentEnvSignature).apply()
+        if ((lastEnvSignature != currentEnvSignature) && BuildConfig.PBS_REPOSITORY.isNotBlank()) {
+            prefs.edit { putString(KEY_ENV_SIGNATURE, currentEnvSignature) }
             return resetToEnvDefaults()
         }
 
         val savedRepo = prefs.getString(KEY_REPOSITORY, null)
         val savedNs = prefs.getString(KEY_NAMESPACE, null)
         val savedBackupId = prefs.getString(KEY_BACKUP_ID, null)
-        val savedToken = prefs.getString(KEY_SECRET_TOKEN, null)
+        val encryptedToken = prefs.getString(KEY_SECRET_TOKEN_ENCRYPTED, null)
         val savedFingerprint = prefs.getString(KEY_FINGERPRINT, null)
         val savedExcludes = prefs.getStringSet(KEY_EXCLUDED_FOLDERS, emptySet()) ?: emptySet()
+
+        val decryptedToken = encryptedToken?.let { decryptText(it) }
 
         return PbsRunnerConfig(
             repository = savedRepo?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_REPOSITORY,
             namespace = savedNs?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_NAMESPACE,
             backupId = savedBackupId?.takeIf { it.isNotBlank() }
                 ?: BuildConfig.PBS_BACKUP_ID.ifBlank { "android-device" },
-            secretToken = savedToken?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_SECRET_TOKEN,
+            secretToken = decryptedToken?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_SECRET_TOKEN,
             fingerprint = savedFingerprint?.takeIf { it.isNotBlank() } ?: BuildConfig.PBS_FINGERPRINT,
             userExcludedFolders = savedExcludes.toSet(),
         )
     }
 
     fun saveConfig(config: PbsRunnerConfig) {
-        prefs.edit()
-            .putString(KEY_REPOSITORY, config.repository.trim())
-            .putString(KEY_NAMESPACE, config.namespace.trim())
-            .putString(KEY_BACKUP_ID, config.backupId.trim().ifBlank { "android-device" })
-            .putString(KEY_SECRET_TOKEN, config.secretToken.trim())
-            .putString(KEY_FINGERPRINT, config.fingerprint.trim())
-            .putStringSet(KEY_EXCLUDED_FOLDERS, config.userExcludedFolders.toSet())
-            .apply()
+        val encryptedToken = encryptText(config.secretToken.trim())
+
+        prefs.edit {
+            putString(KEY_REPOSITORY, config.repository.trim())
+            putString(KEY_NAMESPACE, config.namespace.trim())
+            putString(KEY_BACKUP_ID, config.backupId.trim().ifBlank { "android-device" })
+            putString(KEY_SECRET_TOKEN_ENCRYPTED, encryptedToken)
+            putString(KEY_FINGERPRINT, config.fingerprint.trim())
+            putStringSet(KEY_EXCLUDED_FOLDERS, config.userExcludedFolders.toSet())
+        }
     }
 
     fun resetToEnvDefaults(): PbsRunnerConfig {
@@ -86,14 +86,84 @@ class PbsConfigRepository(context: Context) {
         return envConfig
     }
 
+    private fun getOrCreateSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        existingKey?.let { return it }
+
+        val keyGenerator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            ANDROID_KEYSTORE,
+        )
+        val keyGenSpec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+
+        keyGenerator.init(keyGenSpec)
+        return keyGenerator.generateKey()
+    }
+
+    private fun encryptText(plainText: String): String {
+        if (plainText.isEmpty()) return ""
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            val iv = cipher.iv
+            val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+
+            val combined = ByteArray(1 + iv.size + encryptedBytes.size)
+            combined[0] = iv.size.toByte()
+            System.arraycopy(iv, 0, combined, 1, iv.size)
+            System.arraycopy(encryptedBytes, 0, combined, 1 + iv.size, encryptedBytes.size)
+
+            Base64.encodeToString(combined, Base64.NO_WRAP)
+        } catch (e: Exception) {
+            Log.e(TAG, "Encryption failed", e)
+            ""
+        }
+    }
+
+    private fun decryptText(cipherText: String): String {
+        if (cipherText.isEmpty()) return ""
+        return try {
+            val combined = Base64.decode(cipherText, Base64.NO_WRAP)
+            if (combined.isEmpty()) return ""
+            val ivSize = combined[0].toInt()
+            if (combined.size <= 1 + ivSize) return ""
+
+            val iv = ByteArray(ivSize)
+            System.arraycopy(combined, 1, iv, 0, ivSize)
+
+            val encryptedBytes = ByteArray(combined.size - 1 - ivSize)
+            System.arraycopy(combined, 1 + ivSize, encryptedBytes, 0, encryptedBytes.size)
+
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            val spec = GCMParameterSpec(128, iv)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
+
+            String(cipher.doFinal(encryptedBytes), Charsets.UTF_8)
+        } catch (e: Exception) {
+            Log.e(TAG, "Decryption failed", e)
+            ""
+        }
+    }
+
     companion object {
-        private const val PREFS_FILE_NAME = "pbs_encrypted_config"
-        private const val PREFS_FILE_NAME_FALLBACK = "pbs_config_fallback"
+        private const val TAG = "PbsConfigRepository"
+        private const val PREFS_FILE_NAME = "pbs_secure_config"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "pbs_token_encryption_key"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
         private const val KEY_REPOSITORY = "repository"
         private const val KEY_NAMESPACE = "namespace"
         private const val KEY_BACKUP_ID = "backup_id"
-        private const val KEY_SECRET_TOKEN = "secret_token"
+        private const val KEY_SECRET_TOKEN_ENCRYPTED = "secret_token_enc"
         private const val KEY_FINGERPRINT = "fingerprint"
         private const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
         private const val KEY_ENV_SIGNATURE = "env_signature"

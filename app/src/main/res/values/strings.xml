@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PBS Backup</string>
+    <string name="app_name" translatable="false">PBS Android</string>
     <string name="app_title">Proxmox Backup Client</string>
 
     <!-- Tabs -->
@@ -20,7 +20,7 @@
     <string name="label_repository_value">Repository: %1$s</string>
     <string name="value_not_set">not set</string>
     <string name="label_namespace_backup_id">Namespace: %1$s | Backup ID: %2$s</string>
-    <string name="value_root">root</string>
+    <string name="value_root" translatable="false">root</string>
     <plurals name="label_active_folders">
         <item quantity="one">%1$d of %2$d folder included (%3$d excluded)</item>
         <item quantity="other">%1$d of %2$d folders included (%3$d excluded)</item>
@@ -44,7 +44,7 @@
     <string name="placeholder_namespace">e.g. android-test</string>
     <string name="hint_namespace">Isolated namespace on the datastore</string>
     <string name="field_backup_id">Backup ID (--backup-id)</string>
-    <string name="placeholder_backup_id">android-device</string>
+    <string name="placeholder_backup_id" translatable="false">android-device</string>
     <string name="hint_backup_id">Device name inside the PBS snapshot (host/&lt;backup-id&gt;)</string>
     <string name="field_secret">API token secret / password (PBS_PASSWORD)</string>
     <string name="field_fingerprint">TLS fingerprint (PBS_FINGERPRINT)</string>

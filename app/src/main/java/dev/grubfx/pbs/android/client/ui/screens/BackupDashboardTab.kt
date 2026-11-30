@@ -1,0 +1,225 @@
+package dev.grubfx.pbs.android.client.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.grubfx.pbs.android.client.R
+import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
+
+@Composable
+fun BackupDashboardTab(
+    hasAllFilesAccess: Boolean,
+    config: PbsRunnerConfig,
+    topLevelFolders: List<String>,
+    isRunning: Boolean,
+    logLines: List<String>,
+    onRequestStoragePermission: () -> Unit,
+    onCheckVersion: () -> Unit,
+    onTestConnection: () -> Unit,
+    onStartBackup: () -> Unit,
+    onClearLogs: () -> Unit,
+    onOpenServerTab: () -> Unit,
+) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(logLines.size) {
+        if (logLines.isNotEmpty()) {
+            listState.animateScrollToItem(logLines.size - 1)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Permission & Target Summary Card
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (hasAllFilesAccess) {
+                            stringResource(R.string.status_storage_access_ok)
+                        } else {
+                            stringResource(R.string.status_storage_access_missing)
+                        },
+                        color = if (hasAllFilesAccess) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (!hasAllFilesAccess) {
+                        Button(onClick = onRequestStoragePermission) {
+                            Text(stringResource(R.string.action_grant))
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+
+                Text(
+                    text = stringResource(
+                        R.string.label_repository_value,
+                        config.repository.ifBlank { stringResource(R.string.value_not_set) },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.label_namespace_backup_id,
+                        config.namespace.ifBlank { stringResource(R.string.value_root) },
+                        config.backupId,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                val activeCount = (topLevelFolders.size - config.userExcludedFolders.size).coerceAtLeast(0)
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.label_active_folders,
+                        activeCount,
+                        activeCount,
+                        topLevelFolders.size,
+                        config.userExcludedFolders.size,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+
+                if (config.repository.isBlank()) {
+                    TextButton(onClick = onOpenServerTab) {
+                        Text(stringResource(R.string.action_configure_server))
+                    }
+                }
+            }
+        }
+
+        // Action Buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onCheckVersion,
+                enabled = !isRunning,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.action_binary_version))
+            }
+            OutlinedButton(
+                onClick = onTestConnection,
+                enabled = !isRunning,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.action_test_snapshots))
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onStartBackup,
+                enabled = !isRunning && hasAllFilesAccess,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    if (isRunning) {
+                        stringResource(R.string.action_backup_running)
+                    } else {
+                        stringResource(R.string.action_start_backup)
+                    },
+                )
+            }
+            if (logLines.isNotEmpty() && !isRunning) {
+                TextButton(onClick = onClearLogs) {
+                    Text(stringResource(R.string.action_clear_log))
+                }
+            }
+        }
+
+        if (isRunning) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        // Live Terminal Output
+        Text(
+            text = stringResource(R.string.label_live_output),
+            style = MaterialTheme.typography.labelMedium,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .background(Color(0xFF1E1E1E), RoundedCornerShape(8.dp))
+                .padding(10.dp),
+        ) {
+            if (logLines.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.log_idle_hint),
+                    color = Color(0xFF888888),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                )
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(logLines) { line ->
+                        Text(
+                            text = line,
+                            color = when {
+                                line.startsWith("Error") || line.contains("Error:") -> Color(0xFFFF6B6B)
+                                line.startsWith("==>") || line.startsWith("$") -> Color(0xFF69DB7C)
+                                else -> Color(0xFFE0E0E0)
+                            },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

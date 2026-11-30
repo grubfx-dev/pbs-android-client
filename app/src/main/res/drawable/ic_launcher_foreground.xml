@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimal Outer Shield Frame (Proxmox Orange #E55D08) -->
+    <path
+        android:fillColor="#E55D08"
+        android:pathData="M54,28 C64,28 72,32 76,35 V52 C76,64 66,73 54,78 C42,73 32,64 32,52 V35 C36,32 44,28 54,28 Z" />
+
+    <!-- Inner Cutout (Matching Pure OLED Black #000000) -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,34 C61,34 67,37 70,39 V51 C70,60 62,67 54,71 C46,67 38,60 38,51 V39 C41,37 47,34 54,34 Z" />
+
+    <!-- Minimal Center Backup Arrow (White #FFFFFF) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,41 L46,49 H51 V61 H57 V49 H62 Z" />
+
+</vector>

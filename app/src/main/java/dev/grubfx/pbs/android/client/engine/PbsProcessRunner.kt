@@ -39,14 +39,15 @@ class PbsProcessRunner(private val context: Context) {
         if (!binaryFile.exists()) {
             return context.getString(R.string.error_binary_missing, binaryFile.absolutePath)
         }
+        var process: Process? = null
         return try {
             val pb = ProcessBuilder(binaryFile.absolutePath, "version").apply {
                 redirectErrorStream(true)
                 setupEnvironment(this, "")
             }
-            val process = pb.start()
-            val output = process.inputStream.bufferedReader().readText().trim()
-            val exitCode = process.waitFor()
+            val proc = pb.start().also { process = it }
+            val output = proc.inputStream.bufferedReader().readText().trim()
+            val exitCode = proc.waitFor()
             if (output.isNotBlank()) {
                 output
             } else {
@@ -54,6 +55,12 @@ class PbsProcessRunner(private val context: Context) {
             }
         } catch (e: Exception) {
             context.getString(R.string.error_execution_failed, e.message.orEmpty())
+        } finally {
+            process?.let {
+                if (it.isAlive) {
+                    it.destroyForcibly()
+                }
+            }
         }
     }
 
@@ -146,19 +153,26 @@ class PbsProcessRunner(private val context: Context) {
             setupEnvironment(this, config.secretToken, config.fingerprint)
         }
 
+        var process: Process? = null
         try {
-            val process = pb.start()
-            val reader = BufferedReader(InputStreamReader(process.inputStream))
+            val proc = pb.start().also { process = it }
+            val reader = BufferedReader(InputStreamReader(proc.inputStream))
             var line: String?
 
             while (reader.readLine().also { line = it } != null) {
                 line?.let { emit(it) }
             }
 
-            val exitCode = process.waitFor()
+            val exitCode = proc.waitFor()
             emit(context.getString(R.string.log_exit_code, exitCode))
         } catch (e: Exception) {
             emit(context.getString(R.string.error_execution, e.message.orEmpty()))
+        } finally {
+            process?.let {
+                if (it.isAlive) {
+                    it.destroyForcibly()
+                }
+            }
         }
     }
 
