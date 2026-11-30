@@ -40,8 +40,12 @@ jobs:
         uses: paulhatch/semantic-version@v6
         with:
           tag_prefix: ""
+          # Breaking change: a "!" after the type/scope or an explicit BREAKING CHANGE footer.
           major_pattern: "/!:|BREAKING CHANGE:/"
-          minor_pattern: "/feat(\\(.+\\))?:/"
+          # Minor bump for every feature commit.
+          minor_pattern: "/feat(\\([a-zA-Z0-9_.-]+\\))?!?:/"
+          # Patch bump for every fix commit.
+          patch_pattern: "/^fix(\\([a-zA-Z0-9_.-]+\\))?!?:/"
           version_format: "${major}.${minor}.${patch}"
           bump_each_commit: false
 
@@ -134,5 +138,14 @@ jobs:
       - name: Sync develop with main
         if: github.ref == 'refs/heads/main'
         run: |
-          git push origin "+${{ github.sha }}:refs/heads/develop"
-          echo "Synced origin/develop to main (${{ github.sha }})."
+          # Merge main into develop instead of force pushing it.
+          # The merge keeps the individual conventional commits on develop, while the
+          # release squash commit becomes an ancestor of develop. The next release pull
+          # request therefore only contains the new commits.
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin develop main
+          git checkout develop
+          git merge --no-edit origin/main
+          git push origin develop
+          echo "Merged origin/main into develop."
