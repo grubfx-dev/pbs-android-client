@@ -23,15 +23,22 @@ fun envBuildConfigStr(key: String, default: String = ""): String {
     return "\"$escaped\""
 }
 
+val gitVersionProvider = providers.exec {
+    commandLine("git", "describe", "--tags", "--always")
+}.standardOutput.asText.map { raw ->
+    raw.trim().removePrefix("v")
+}
+
 val semanticVersion: String =
     providers.environmentVariable("PBS_VERSION")
+        .orElse(gitVersionProvider)
         .orElse(providers.gradleProperty("appVersion"))
         .orElse("0.1.0")
         .get()
 
 /**
  * Turns the semantic version into the numeric version code Android uses:
- * major * 10_000 + minor * 100 + patch (e.g. 0.1.0 -> 100).
+ * major * 10_000 + minor * 100 + patch (e.g. 0.2.0 -> 200).
  */
 fun versionCodeOf(version: String): Int {
     val parts = version
@@ -115,6 +122,7 @@ android {
             useLegacyPackaging = true
         }
     }
+    compileSdkMinor = 2
 }
 
 dependencies {

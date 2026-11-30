@@ -19,7 +19,7 @@
     <string name="label_repository_value">Repository: %1$s</string>
     <string name="value_not_set">nicht gesetzt</string>
     <string name="label_namespace_backup_id">Namespace: %1$s | Backup-ID: %2$s</string>
-    <string name="value_root">root</string>
+
     <plurals name="label_active_folders">
         <item quantity="one">%1$d von %2$d Ordner aktiv (%3$d abgewählt)</item>
         <item quantity="other">%1$d von %2$d Ordnern aktiv (%3$d abgewählt)</item>
@@ -43,7 +43,7 @@
     <string name="placeholder_namespace">z. B. android-test</string>
     <string name="hint_namespace">Isolierter Namespace auf dem Datastore</string>
     <string name="field_backup_id">Backup-ID (--backup-id)</string>
-    <string name="placeholder_backup_id">android-device</string>
+
     <string name="hint_backup_id">Name des Geräts im PBS Snapshot (host/&lt;backup-id&gt;)</string>
     <string name="field_secret">API Token Secret / Passwort (PBS_PASSWORD)</string>
     <string name="field_fingerprint">TLS Fingerprint (PBS_FINGERPRINT)</string>

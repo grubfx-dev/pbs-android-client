@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 
@@ -60,6 +61,7 @@ class BackupForegroundWorker(
 
             val runner = PbsProcessRunner(context)
             runner.runBackup(config).collect { logLine ->
+                setProgress(workDataOf(KEY_PROGRESS_LOG to logLine))
                 if (logLine.startsWith("Process finished with exit code:")) {
                     lastExitLine = logLine
                 }
@@ -109,5 +111,7 @@ class BackupForegroundWorker(
     companion object {
         private const val CHANNEL_ID = "pbs_backup_channel"
         private const val NOTIFICATION_ID = 1001
+        const val KEY_PROGRESS_LOG = "key_progress_log"
+        const val UNIQUE_WORK_NAME = "pbs_backup_foreground_work"
     }
 }
