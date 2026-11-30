@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 
 class BackupForegroundWorker(
@@ -46,7 +47,7 @@ class BackupForegroundWorker(
 
         var lastExitLine = ""
         try {
-            setForeground(createForegroundInfo("Starting PBS Backup..."))
+            setForeground(createForegroundInfo(context.getString(R.string.notification_starting)))
 
             val config = PbsRunnerConfig(
                 repository = repository,
@@ -89,7 +90,7 @@ class BackupForegroundWorker(
 
     private fun createNotification(message: String): Notification {
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle("PBS Backup running")
+            .setContentTitle(context.getString(R.string.notification_title))
             .setContentText(message)
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setOngoing(true)
@@ -99,7 +100,7 @@ class BackupForegroundWorker(
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "PBS Backup Operations",
+            context.getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         )
         notificationManager.createNotificationChannel(channel)

@@ -43,13 +43,19 @@ PATCH_DIR="${SCRIPT_DIR}/patches"
 for sub in proxmox proxmox-backup proxmox-fuse pxar; do
     PATCH_FILE="${PATCH_DIR}/${sub}.patch"
     SUB_PATH="${ROOT_DIR}/native/${sub}"
-    if [ -f "${PATCH_FILE}" ]; then
-        if git -C "${SUB_PATH}" apply --check "${PATCH_FILE}" 2>/dev/null; then
-            echo "==> Applying Android patch to ${sub}..."
-            git -C "${SUB_PATH}" apply "${PATCH_FILE}"
-        else
-            echo "==> Android patch for ${sub} already applied."
-        fi
+    if [ ! -f "${PATCH_FILE}" ]; then
+        continue
+    fi
+
+    if git -C "${SUB_PATH}" apply --check "${PATCH_FILE}" 2>/dev/null; then
+        echo "==> Applying Android patch to ${sub}..."
+        git -C "${SUB_PATH}" apply "${PATCH_FILE}"
+    elif git -C "${SUB_PATH}" apply --reverse --check "${PATCH_FILE}" 2>/dev/null; then
+        echo "==> Android patch for ${sub} already applied."
+    else
+        echo "Error: Android patch for ${sub} does not apply cleanly." >&2
+        echo "       Rebase it on the current upstream commit (see README) and try again." >&2
+        exit 1
     fi
 done
 

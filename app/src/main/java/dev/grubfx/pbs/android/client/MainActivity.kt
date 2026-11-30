@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +24,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,22 +34,20 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
-import dev.grubfx.pbs.android.client.data.PbsConfigRepository
-import dev.grubfx.pbs.android.client.engine.PbsProcessRunner
+import dev.grubfx.pbs.android.client.data.LanguageSwitcher
 import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
-import kotlinx.coroutines.launch
+import dev.grubfx.pbs.android.client.ui.BackupViewModel
 
 class MainActivity : ComponentActivity() {
 
     private val hasAllFilesAccessState = mutableStateOf(value = false)
     private val topLevelFoldersState = mutableStateOf<List<String>>(emptyList())
+    private val viewModel: BackupViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val configRepo = PbsConfigRepository(this)
-        val runner = PbsProcessRunner(this)
 
         setContent {
             MaterialTheme {
@@ -56,8 +58,7 @@ class MainActivity : ComponentActivity() {
                     PbsClientApp(
                         hasAllFilesAccess = hasAllFilesAccessState.value,
                         topLevelFolders = topLevelFoldersState.value,
-                        configRepo = configRepo,
-                        runner = runner,
+                        viewModel = viewModel,
                         onRequestStoragePermission = { requestStoragePermission() },
                         onRefreshFolders = { refreshStorageFolders() },
                     )
@@ -101,21 +102,14 @@ class MainActivity : ComponentActivity() {
 fun PbsClientApp(
     hasAllFilesAccess: Boolean,
     topLevelFolders: List<String>,
-    configRepo: PbsConfigRepository,
-    runner: PbsProcessRunner,
+    viewModel: BackupViewModel,
     onRequestStoragePermission: () -> Unit,
     onRefreshFolders: () -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    var config by remember { mutableStateOf(configRepo.loadConfig()) }
-    var isRunning by remember { mutableStateOf(false) }
-    val logLines = remember { mutableStateListOf<String>() }
-    val coroutineScope = rememberCoroutineScope()
-
-    val updateConfig: (PbsRunnerConfig) -> Unit = { newConfig ->
-        config = newConfig
-        configRepo.saveConfig(newConfig)
-    }
+    val config by viewModel.config.collectAsStateWithLifecycle()
+    val isRunning by viewModel.isRunning.collectAsStateWithLifecycle()
+    val logLines by viewModel.logLines.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -123,7 +117,7 @@ fun PbsClientApp(
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Proxmox Backup Client")
+                            Text(stringResource(R.string.app_title))
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 style = MaterialTheme.typography.labelSmall,
@@ -131,17 +125,20 @@ fun PbsClientApp(
                             )
                         }
                     },
+                    actions = {
+                        LanguageMenu()
+                    },
                 )
                 TabRow(selectedTabIndex = selectedTab) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Backup & Log") },
+                        text = { Text(stringResource(R.string.tab_backup_log)) },
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Server & Token") },
+                        text = { Text(stringResource(R.string.tab_server_token)) },
                     )
                     Tab(
                         selected = selectedTab == 2,
@@ -149,7 +146,7 @@ fun PbsClientApp(
                             onRefreshFolders()
                             selectedTab = 2
                         },
-                        text = { Text("Ordner (${topLevelFolders.size})") },
+                        text = { Text(stringResource(R.string.tab_folders, topLevelFolders.size)) },
                     )
                 }
             }
@@ -168,45 +165,17 @@ fun PbsClientApp(
                     isRunning = isRunning,
                     logLines = logLines,
                     onRequestStoragePermission = onRequestStoragePermission,
-                    onCheckVersion = {
-                        val ver = runner.checkVersion()
-                        logLines.add("==> Native Binary Version:")
-                        logLines.add(ver)
-                    },
-                    onTestConnection = {
-                        if (!isRunning) {
-                            isRunning = true
-                            logLines.clear()
-                            coroutineScope.launch {
-                                runner.testConnection(config).collect { line ->
-                                    logLines.add(line)
-                                }
-                                isRunning = false
-                            }
-                        }
-                    },
-                    onStartBackup = {
-                        if (!isRunning) {
-                            isRunning = true
-                            logLines.clear()
-                            coroutineScope.launch {
-                                runner.runBackup(config).collect { line ->
-                                    logLines.add(line)
-                                }
-                                isRunning = false
-                            }
-                        }
-                    },
-                    onClearLogs = { logLines.clear() },
+                    onCheckVersion = viewModel::checkVersion,
+                    onTestConnection = viewModel::testConnection,
+                    onStartBackup = viewModel::startBackup,
+                    onClearLogs = viewModel::clearLog,
                     onOpenServerTab = { selectedTab = 1 },
                 )
 
                 1 -> ServerConfigTab(
                     config = config,
-                    onSaveConfig = updateConfig,
-                    onReloadFromEnv = {
-                        config = configRepo.resetToEnvDefaults()
-                    },
+                    onSaveConfig = viewModel::updateConfig,
+                    onReloadFromEnv = viewModel::reloadConfigFromEnv,
                 )
 
                 2 -> FolderSelectionTab(
@@ -216,10 +185,51 @@ fun PbsClientApp(
                     onRequestStoragePermission = onRequestStoragePermission,
                     onRefreshFolders = onRefreshFolders,
                     onUpdateExcludedFolders = { newExcluded ->
-                        updateConfig(config.copy(userExcludedFolders = newExcluded))
+                        viewModel.updateConfig(config.copy(userExcludedFolders = newExcluded))
                     },
                 )
             }
+        }
+    }
+}
+
+/**
+ * Language picker backed by the platform locale manager. The selection is stored by the system
+ * and therefore also shows up in *System settings → Apps → Languages*.
+ */
+@Composable
+private fun LanguageMenu() {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val currentTag = remember { LanguageSwitcher.currentTag(context) }
+
+    TextButton(onClick = { expanded = true }) {
+        Text(
+            text = when (currentTag) {
+                LanguageSwitcher.TAG_GERMAN -> "DE"
+                else -> "EN"
+            },
+            fontWeight = FontWeight.Bold,
+        )
+    }
+
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        LanguageSwitcher.supportedTags.forEach { tag ->
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = when (tag) {
+                            LanguageSwitcher.TAG_GERMAN -> stringResource(R.string.language_german)
+                            else -> stringResource(R.string.language_english)
+                        },
+                        fontWeight = if (tag == currentTag) FontWeight.Bold else FontWeight.Normal,
+                    )
+                },
+                onClick = {
+                    LanguageSwitcher.apply(context, tag)
+                    expanded = false
+                },
+            )
         }
     }
 }
@@ -264,13 +274,21 @@ fun BackupDashboardTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (hasAllFilesAccess) "✓ All Files Access aktiv" else "⚠ Dateizugriff fehlt",
-                        color = if (hasAllFilesAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        text = if (hasAllFilesAccess) {
+                            stringResource(R.string.status_storage_access_ok)
+                        } else {
+                            stringResource(R.string.status_storage_access_missing)
+                        },
+                        color = if (hasAllFilesAccess) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
                         fontWeight = FontWeight.Bold,
                     )
                     if (!hasAllFilesAccess) {
                         Button(onClick = onRequestStoragePermission) {
-                            Text("Freigeben")
+                            Text(stringResource(R.string.action_grant))
                         }
                     }
                 }
@@ -278,22 +296,35 @@ fun BackupDashboardTab(
                 HorizontalDivider()
 
                 Text(
-                    text = "Repository: ${config.repository.ifBlank { "(nicht gesetzt)" }}",
+                    text = stringResource(
+                        R.string.label_repository_value,
+                        config.repository.ifBlank { stringResource(R.string.value_not_set) },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = "Namespace: ${config.namespace.ifBlank { "(root)" }} | Backup-ID: ${config.backupId}",
+                    text = stringResource(
+                        R.string.label_namespace_backup_id,
+                        config.namespace.ifBlank { stringResource(R.string.value_root) },
+                        config.backupId,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 val activeCount = (topLevelFolders.size - config.userExcludedFolders.size).coerceAtLeast(0)
                 Text(
-                    text = "Aktive Ordner: $activeCount von ${topLevelFolders.size} (${config.userExcludedFolders.size} abgewählt)",
+                    text = pluralStringResource(
+                        R.plurals.label_active_folders,
+                        activeCount,
+                        activeCount,
+                        topLevelFolders.size,
+                        config.userExcludedFolders.size,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
 
                 if (config.repository.isBlank()) {
                     TextButton(onClick = onOpenServerTab) {
-                        Text("→ Jetzt PBS Server & Token konfigurieren")
+                        Text(stringResource(R.string.action_configure_server))
                     }
                 }
             }
@@ -309,14 +340,14 @@ fun BackupDashboardTab(
                 enabled = !isRunning,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Binary Version")
+                Text(stringResource(R.string.action_binary_version))
             }
             OutlinedButton(
                 onClick = onTestConnection,
                 enabled = !isRunning,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Test (Snapshots)")
+                Text(stringResource(R.string.action_test_snapshots))
             }
         }
 
@@ -330,11 +361,17 @@ fun BackupDashboardTab(
                 enabled = !isRunning && hasAllFilesAccess,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (isRunning) "Läuft..." else "Backup jetzt starten")
+                Text(
+                    if (isRunning) {
+                        stringResource(R.string.action_backup_running)
+                    } else {
+                        stringResource(R.string.action_start_backup)
+                    },
+                )
             }
             if (logLines.isNotEmpty() && !isRunning) {
                 TextButton(onClick = onClearLogs) {
-                    Text("Log leeren")
+                    Text(stringResource(R.string.action_clear_log))
                 }
             }
         }
@@ -345,7 +382,7 @@ fun BackupDashboardTab(
 
         // Live Terminal Output
         Text(
-            text = "Live CLI Output (libpbsclient.so):",
+            text = stringResource(R.string.label_live_output),
             style = MaterialTheme.typography.labelMedium,
         )
 
@@ -358,7 +395,7 @@ fun BackupDashboardTab(
         ) {
             if (logLines.isEmpty()) {
                 Text(
-                    text = "Bereit. Klicke auf 'Binary Version', 'Test (Snapshots)' oder 'Backup jetzt starten'.",
+                    text = stringResource(R.string.log_idle_hint),
                     color = Color(0xFF888888),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
@@ -409,7 +446,7 @@ fun ServerConfigTab(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "PBS Server & API-Token",
+            text = stringResource(R.string.title_server_config),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -417,9 +454,9 @@ fun ServerConfigTab(
         OutlinedTextField(
             value = repository,
             onValueChange = { repository = it },
-            label = { Text("PBS Repository") },
-            placeholder = { Text("user@pbs!token@100.x.y.z:datastore") },
-            supportingText = { Text("Format: user@realm!token@tailscale-ip:datastore") },
+            label = { Text(stringResource(R.string.field_repository)) },
+            placeholder = { Text(stringResource(R.string.placeholder_repository)) },
+            supportingText = { Text(stringResource(R.string.hint_repository_format)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -427,9 +464,9 @@ fun ServerConfigTab(
         OutlinedTextField(
             value = namespace,
             onValueChange = { namespace = it },
-            label = { Text("Namespace (--ns)") },
-            placeholder = { Text("z. B. android-test") },
-            supportingText = { Text("Isolierter Namespace auf dem Datastore") },
+            label = { Text(stringResource(R.string.field_namespace)) },
+            placeholder = { Text(stringResource(R.string.placeholder_namespace)) },
+            supportingText = { Text(stringResource(R.string.hint_namespace)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -437,9 +474,9 @@ fun ServerConfigTab(
         OutlinedTextField(
             value = backupId,
             onValueChange = { backupId = it },
-            label = { Text("Backup-ID (--backup-id)") },
-            placeholder = { Text("android-device") },
-            supportingText = { Text("Name des Geräts im PBS Snapshot (host/<backup-id>)") },
+            label = { Text(stringResource(R.string.field_backup_id)) },
+            placeholder = { Text(stringResource(R.string.placeholder_backup_id)) },
+            supportingText = { Text(stringResource(R.string.hint_backup_id)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -447,12 +484,18 @@ fun ServerConfigTab(
         OutlinedTextField(
             value = secretToken,
             onValueChange = { secretToken = it },
-            label = { Text("API Token Secret / Passwort (PBS_PASSWORD)") },
+            label = { Text(stringResource(R.string.field_secret)) },
             visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             trailingIcon = {
                 TextButton(onClick = { showSecret = !showSecret }) {
-                    Text(if (showSecret) "Verbergen" else "Zeigen")
+                    Text(
+                        if (showSecret) {
+                            stringResource(R.string.action_hide_secret)
+                        } else {
+                            stringResource(R.string.action_show_secret)
+                        },
+                    )
                 }
             },
             singleLine = true,
@@ -462,9 +505,9 @@ fun ServerConfigTab(
         OutlinedTextField(
             value = fingerprint,
             onValueChange = { fingerprint = it },
-            label = { Text("TLS Fingerprint (PBS_FINGERPRINT)") },
-            placeholder = { Text("aa:bb:cc:dd:...") },
-            supportingText = { Text("SHA-256 Fingerprint des PBS-Servers (bei selbstsigniertem Zertifikat)") },
+            label = { Text(stringResource(R.string.field_fingerprint)) },
+            placeholder = { Text(stringResource(R.string.placeholder_fingerprint)) },
+            supportingText = { Text(stringResource(R.string.hint_fingerprint)) },
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -483,27 +526,29 @@ fun ServerConfigTab(
                             fingerprint = fingerprint.trim(),
                         )
                     )
-                    statusMessage = "✓ Gespeichert (EncryptedSharedPreferences)"
+                    statusMessage = "saved"
                 },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Speichern")
+                Text(stringResource(R.string.action_save))
             }
 
             OutlinedButton(
                 onClick = {
                     onReloadFromEnv()
-                    statusMessage = "✓ Werte aus .env (BuildConfig) geladen"
+                    statusMessage = "loaded_env"
                 },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Aus .env laden")
+                Text(stringResource(R.string.action_load_env))
             }
         }
 
         if (statusMessage.isNotBlank()) {
             Text(
-                text = statusMessage,
+                text = stringResource(
+                    if (statusMessage == "saved") R.string.status_saved else R.string.status_loaded_env,
+                ),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -527,18 +572,18 @@ fun FolderSelectionTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "Ordner in /storage/emulated/0",
+            text = stringResource(R.string.title_folders),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Angehakte Ordner werden gesichert. Abgewählte Ordner werden per --exclude übersprungen.",
+            text = stringResource(R.string.hint_folders),
             style = MaterialTheme.typography.bodySmall,
         )
 
         if (!hasAllFilesAccess) {
             Button(onClick = onRequestStoragePermission) {
-                Text("All Files Access freigeben, um Ordner zu scannen")
+                Text(stringResource(R.string.action_grant_scan))
             }
         } else {
             Row(
@@ -549,16 +594,16 @@ fun FolderSelectionTab(
                     onClick = { onUpdateExcludedFolders(emptySet()) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Alle auswählen")
+                    Text(stringResource(R.string.action_select_all))
                 }
                 OutlinedButton(
                     onClick = { onUpdateExcludedFolders(topLevelFolders.toSet()) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Alle abwählen")
+                    Text(stringResource(R.string.action_deselect_all))
                 }
                 TextButton(onClick = onRefreshFolders) {
-                    Text("↻")
+                    Text(stringResource(R.string.action_refresh))
                 }
             }
 
@@ -599,7 +644,10 @@ fun FolderSelectionTab(
             }
 
             Text(
-                text = "Automatisch immer ausgeschlossen: ${ExcludeGenerator.MANDATORY_EXCLUDES.joinToString(", ")}",
+                text = stringResource(
+                    R.string.label_mandatory_excludes,
+                    ExcludeGenerator.MANDATORY_EXCLUDES.joinToString(", "),
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
