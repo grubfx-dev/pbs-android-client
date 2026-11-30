@@ -3,7 +3,9 @@ package dev.grubfx.pbs.android.client.engine
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -11,6 +13,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import dev.grubfx.pbs.android.client.MainActivity
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 
@@ -65,8 +68,17 @@ class BackupForegroundWorker(
                 if (logLine.startsWith("Process finished with exit code:")) {
                     lastExitLine = logLine
                 }
-                if (logLine.contains("%") || logLine.startsWith("Upload") || logLine.startsWith("processed")) {
-                    notificationManager.notify(NOTIFICATION_ID, createNotification(logLine))
+
+                // Update notification text with live status
+                val displayMsg = when {
+                    logLine.startsWith("Upload directory") -> context.getString(R.string.notification_starting)
+                    logLine.isNotBlank() -> logLine
+                    else -> context.getString(R.string.notification_starting)
+                }
+                try {
+                    notificationManager.notify(NOTIFICATION_ID, createNotification(displayMsg))
+                } catch (_: Exception) {
+                    // Suppress if notification is disabled by user
                 }
             }
 
@@ -91,11 +103,24 @@ class BackupForegroundWorker(
     }
 
     private fun createNotification(message: String): Notification {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentTitle(context.getString(R.string.notification_title))
             .setContentText(message)
             .setSmallIcon(android.R.drawable.ic_menu_upload)
+            .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
     }
 
@@ -103,7 +128,7 @@ class BackupForegroundWorker(
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_LOW,
+            NotificationManager.IMPORTANCE_DEFAULT,
         )
         notificationManager.createNotificationChannel(channel)
     }

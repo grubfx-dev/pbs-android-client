@@ -17,15 +17,24 @@ object ExcludeGenerator {
         "**/.trashed-*",
     )
 
-    @Suppress("unused")
     fun getTopLevelDirectories(storageDir: File): List<String> {
         if (!storageDir.exists() || !storageDir.isDirectory) return emptyList()
-        return storageDir.listFiles()
-            ?.asSequence()
-            ?.filter { it.isDirectory && (!it.name.startsWith(".")) && (it.name != "Android") }
-            ?.map { it.name }
-            ?.sorted()
-            ?.toList() ?: emptyList()
+        val result = mutableListOf<String>()
+
+        // 1. Top-level directories directly under /storage/emulated/0 (excluding .hidden and Android)
+        storageDir.listFiles()
+            ?.filter { it.isDirectory && !it.name.startsWith(".") && it.name != "Android" }
+            ?.mapTo(result) { it.name }
+
+        // 2. Media directories inside /storage/emulated/0/Android/media (e.g. Android/media/com.whatsapp, Android/media/org.telegram.messenger)
+        val androidMediaDir = File(storageDir, "Android/media")
+        if (androidMediaDir.exists() && androidMediaDir.isDirectory) {
+            androidMediaDir.listFiles()
+                ?.filter { it.isDirectory && !it.name.startsWith(".") }
+                ?.mapTo(result) { "Android/media/${it.name}" }
+        }
+
+        return result.sorted()
     }
 
     fun buildExcludeArgs(userExcludedFolders: Set<String>): List<String> {
@@ -36,11 +45,12 @@ object ExcludeGenerator {
             args.add(exclude)
         }
 
-        userExcludedFolders.forEach { folderName ->
+        userExcludedFolders.forEach { folderPath ->
+            val cleanPath = folderPath.trimStart('/')
             args.add("--exclude")
-            args.add("/$folderName")
+            args.add("/$cleanPath")
             args.add("--exclude")
-            args.add("/$folderName/**")
+            args.add("/$cleanPath/**")
         }
 
         return args

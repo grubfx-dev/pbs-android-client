@@ -107,6 +107,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    fun stopBackup() {
+        val app = getApplication<Application>()
+        workManager.cancelUniqueWork(BackupForegroundWorker.UNIQUE_WORK_NAME)
+        appendLogLine(app.getString(R.string.log_backup_cancelled))
+        _isRunning.value = false
+    }
+
     private fun observeWorkManagerStatus() {
         viewModelScope.launch {
             workManager.getWorkInfosForUniqueWorkFlow(BackupForegroundWorker.UNIQUE_WORK_NAME)

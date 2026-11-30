@@ -1,6 +1,8 @@
 package dev.grubfx.pbs.android.client
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -8,6 +10,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
 import dev.grubfx.pbs.android.client.ui.BackupViewModel
@@ -41,8 +45,14 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: BackupViewModel by viewModels()
 
+    private val requestNotificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ -> }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        checkNotificationPermission()
 
         setContent {
             PbsTheme {
@@ -64,6 +74,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         updatePermissionState()
         refreshStorageFolders()
+    }
+
+    private fun checkNotificationPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun updatePermissionState() {
@@ -159,6 +177,7 @@ fun PbsClientApp(
                     onCheckVersion = viewModel::checkVersion,
                     onTestConnection = viewModel::testConnection,
                     onStartBackup = viewModel::startBackup,
+                    onStopBackup = viewModel::stopBackup,
                     onClearLogs = viewModel::clearLog,
                     onOpenServerTab = { selectedTab = 1 },
                 )
