@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">Proxmox Backup Client</string>
+
+    <!-- Tabs -->
+    <string name="tab_backup_log">Backup &amp; Log</string>
+    <string name="tab_server_token">Server &amp; Token</string>
+    <string name="tab_folders">Ordner (%1$d)</string>
+
+    <!-- Language menu -->
+    <string name="action_more_options">Weitere Optionen</string>
+    <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
+
+    <!-- Dashboard -->
+    <string name="status_storage_access_ok">✓ All Files Access aktiv</string>
+    <string name="status_storage_access_missing">⚠ Dateizugriff fehlt</string>
+    <string name="action_grant">Freigeben</string>
+    <string name="label_repository_value">Repository: %1$s</string>
+    <string name="value_not_set">nicht gesetzt</string>
+    <string name="label_namespace_backup_id">Namespace: %1$s | Backup-ID: %2$s</string>
+    <string name="value_root">root</string>
+    <plurals name="label_active_folders">
+        <item quantity="one">%1$d von %2$d Ordner aktiv (%3$d abgewählt)</item>
+        <item quantity="other">%1$d von %2$d Ordnern aktiv (%3$d abgewählt)</item>
+    </plurals>
+    <string name="action_configure_server">→ Jetzt PBS Server &amp; Token konfigurieren</string>
+    <string name="action_binary_version">Binary Version</string>
+    <string name="action_test_snapshots">Test (Snapshots)</string>
+    <string name="action_start_backup">Backup jetzt starten</string>
+    <string name="action_backup_running">Läuft…</string>
+    <string name="action_clear_log">Log leeren</string>
+    <string name="label_live_output">Live CLI Output (libpbsclient.so):</string>
+    <string name="log_idle_hint">Bereit. Klicke auf „Binary Version“, „Test (Snapshots)“ oder „Backup jetzt starten“.</string>
+    <string name="log_native_binary_version">Native Binary Version</string>
+
+    <!-- Server &amp; token -->
+    <string name="title_server_config">PBS Server &amp; API-Token</string>
+    <string name="field_repository">PBS Repository</string>
+    <string name="placeholder_repository">user@pbs!token@100.x.y.z:datastore</string>
+    <string name="hint_repository_format">Format: user@realm!token@tailscale-ip:datastore</string>
+    <string name="field_namespace">Namespace (--ns)</string>
+    <string name="placeholder_namespace">z. B. android-test</string>
+    <string name="hint_namespace">Isolierter Namespace auf dem Datastore</string>
+    <string name="field_backup_id">Backup-ID (--backup-id)</string>
+    <string name="placeholder_backup_id">android-device</string>
+    <string name="hint_backup_id">Name des Geräts im PBS Snapshot (host/&lt;backup-id&gt;)</string>
+    <string name="field_secret">API Token Secret / Passwort (PBS_PASSWORD)</string>
+    <string name="field_fingerprint">TLS Fingerprint (PBS_FINGERPRINT)</string>
+    <string name="placeholder_fingerprint">aa:bb:cc:dd:...</string>
+    <string name="hint_fingerprint">SHA-256 Fingerprint des PBS-Servers (bei selbstsigniertem Zertifikat)</string>
+    <string name="action_show_secret">Zeigen</string>
+    <string name="action_hide_secret">Verbergen</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_load_env">Aus .env laden</string>
+    <string name="status_saved">✓ Gespeichert (EncryptedSharedPreferences)</string>
+    <string name="status_loaded_env">✓ Werte aus .env (BuildConfig) geladen</string>
+
+    <!-- Folders -->
+    <string name="title_folders">Ordner in /storage/emulated/0</string>
+    <string name="hint_folders">Angehakte Ordner werden gesichert. Abgewählte Ordner werden per --exclude übersprungen.</string>
+    <string name="action_grant_scan">All Files Access freigeben, um Ordner zu scannen</string>
+    <string name="action_select_all">Alle auswählen</string>
+    <string name="action_deselect_all">Alle abwählen</string>
+    <string name="action_refresh">Aktualisieren</string>
+    <string name="label_mandatory_excludes">Automatisch immer ausgeschlossen: %1$s</string>
+
+    <!-- Engine -->
+    <string name="error_binary_missing">Binary fehlt unter %1$s</string>
+    <string name="version_check_finished">Versionsprüfung abgeschlossen (Exit %1$d).</string>
+    <string name="error_execution_failed">Ausführung fehlgeschlagen: %1$s</string>
+    <string name="error_binary_not_found">Binary nicht gefunden unter %1$s</string>
+    <string name="error_repository_empty">PBS Repository ist leer. Bitte unter „Server &amp; Token“ oder in .env eintragen.</string>
+    <string name="log_backup_start">Starte Backup nach %1$s (ns=%2$s, id=%3$s)</string>
+    <string name="log_excluded_folders">Ausgeschlossene Nutzer-Ordner (%1$d): %2$s</string>
+    <string name="value_none">keine</string>
+    <string name="log_exit_code">Prozess beendet mit Exit-Code: %1$d</string>
+    <string name="error_execution">Ausführungsfehler: %1$s</string>
+
+    <!-- Notifications -->
+    <string name="notification_starting">PBS Backup wird gestartet…</string>
+    <string name="notification_title">PBS Backup läuft</string>
+    <string name="notification_channel_name">PBS Backup-Vorgänge</string>
+</resources>

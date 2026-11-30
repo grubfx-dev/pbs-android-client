@@ -49,6 +49,16 @@ jobs:
         id: meta
         run: |
           BASE_VER="${{ steps.version.outputs.version }}"
+
+          # When squash-merging a release PR onto main, preserve the exact version
+          # computed on develop from the PR commit title (e.g. "chore(release): 0.2.0 (#2)").
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            COMMIT_SUBJECT="$(git log -1 --pretty=%s)"
+            if [[ "$COMMIT_SUBJECT" =~ ^chore\(release\):[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+              BASE_VER="${BASH_REMATCH[1]}"
+            fi
+          fi
+
           # Ensure minimum starting version is 0.1.0 (versionCode 100)
           if [ "$BASE_VER" = "0.0.0" ] || [ "$BASE_VER" = "0.0.1" ]; then
             BASE_VER="0.1.0"
@@ -93,6 +103,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
           name: ${{ steps.meta.outputs.release_title }}
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           files: app/build/outputs/apk/release/app-release.apk
@@ -119,3 +130,9 @@ jobs:
             echo "Creating new PR from develop to main..."
             gh pr create --base main --head develop --title "$PR_TITLE" --body "$PR_BODY"
           fi
+
+      - name: Sync develop with main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git push origin "+${{ github.sha }}:refs/heads/develop"
+          echo "Synced origin/develop to main (${{ github.sha }})."

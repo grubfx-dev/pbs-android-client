@@ -55,3 +55,9 @@ Thumbs.db
 
 # Agent files & artifacts
 .agents/
+
+# Auto-generated git-lfs hooks (only .githooks/commit-msg is versioned)
+.githooks/post-checkout
+.githooks/post-commit
+.githooks/post-merge
+.githooks/pre-push

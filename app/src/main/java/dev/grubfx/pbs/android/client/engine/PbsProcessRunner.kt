@@ -1,6 +1,7 @@
 package dev.grubfx.pbs.android.client.engine
 
 import android.content.Context
+import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +37,7 @@ class PbsProcessRunner(private val context: Context) {
 
     fun checkVersion(): String {
         if (!binaryFile.exists()) {
-            return "Binary missing at ${binaryFile.absolutePath}"
+            return context.getString(R.string.error_binary_missing, binaryFile.absolutePath)
         }
         return try {
             val pb = ProcessBuilder(binaryFile.absolutePath, "version").apply {
@@ -46,19 +47,23 @@ class PbsProcessRunner(private val context: Context) {
             val process = pb.start()
             val output = process.inputStream.bufferedReader().readText().trim()
             val exitCode = process.waitFor()
-            if (output.isNotBlank()) output else "Version check finished (exit $exitCode)."
+            if (output.isNotBlank()) {
+                output
+            } else {
+                context.getString(R.string.version_check_finished, exitCode)
+            }
         } catch (e: Exception) {
-            "Execution failed: ${e.message}"
+            context.getString(R.string.error_execution_failed, e.message.orEmpty())
         }
     }
 
     fun testConnection(config: PbsRunnerConfig): Flow<String> = flow {
         if (!binaryFile.exists()) {
-            emit("Error: Binary not found at ${binaryFile.absolutePath}")
+            emit(context.getString(R.string.error_binary_not_found, binaryFile.absolutePath))
             return@flow
         }
         if (config.repository.isBlank()) {
-            emit("Error: PBS Repository ist leer. Bitte unter 'Server & Token' oder in `.env` eintragen.")
+            emit(context.getString(R.string.error_repository_empty))
             return@flow
         }
 
@@ -82,11 +87,11 @@ class PbsProcessRunner(private val context: Context) {
 
     fun runBackup(config: PbsRunnerConfig): Flow<String> = flow {
         if (!binaryFile.exists()) {
-            emit("Error: Binary not found at ${binaryFile.absolutePath}")
+            emit(context.getString(R.string.error_binary_not_found, binaryFile.absolutePath))
             return@flow
         }
         if (config.repository.isBlank()) {
-            emit("Error: PBS Repository ist leer. Bitte unter 'Server & Token' oder in `.env` eintragen.")
+            emit(context.getString(R.string.error_repository_empty))
             return@flow
         }
 
@@ -114,8 +119,22 @@ class PbsProcessRunner(private val context: Context) {
             cmd.add("encrypt")
         }
 
-        emit("==> Starte Backup nach ${config.repository} (ns=${config.namespace.ifBlank { "<root>" }}, id=${config.backupId})")
-        emit("==> Ausgeschlossene Nutzer-Ordner (${config.userExcludedFolders.size}): ${config.userExcludedFolders.sorted().joinToString(", ").ifBlank { "keine" }}")
+        emit(
+            context.getString(
+                R.string.log_backup_start,
+                config.repository,
+                config.namespace.ifBlank { "<root>" },
+                config.backupId,
+            ),
+        )
+        emit(
+            context.getString(
+                R.string.log_excluded_folders,
+                config.userExcludedFolders.size,
+                config.userExcludedFolders.sorted().joinToString(", ")
+                    .ifBlank { context.getString(R.string.value_none) },
+            ),
+        )
 
         executeCommandFlow(cmd, config).collect { emit(it) }
     }.flowOn(Dispatchers.IO)
@@ -137,9 +156,9 @@ class PbsProcessRunner(private val context: Context) {
             }
 
             val exitCode = process.waitFor()
-            emit("Process finished with exit code: $exitCode")
+            emit(context.getString(R.string.log_exit_code, exitCode))
         } catch (e: Exception) {
-            emit("Execution error: ${e.message}")
+            emit(context.getString(R.string.error_execution, e.message.orEmpty()))
         }
     }
 
