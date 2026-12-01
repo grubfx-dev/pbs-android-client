@@ -12,6 +12,37 @@ This is an independent community project. It is not affiliated with, endorsed by
 by [Proxmox Server Solutions GmbH](https://www.proxmox.com). Proxmox and Proxmox Backup Server are trademarks of their
 respective owner; the names are used only to describe compatibility.
 
+## Contributing
+
+This project follows [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Every commit message must match `<type>[optional scope][!]: <description>`:
+
+| Type | Effect on the version |
+| --- | --- |
+| `feat` | minor bump |
+| `fix` | patch bump |
+| `BREAKING CHANGE:` footer or `!` | major bump |
+| `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert` | no bump |
+
+The format is enforced locally by the `commit-msg` hook and again in CI for every pull request.
+The shared validation lives in `scripts/validate-commit-message.sh`.
+
+Changes are recorded in [CHANGELOG.md](CHANGELOG.md) under the `Unreleased` heading; the release
+workflow moves them into the released section.
+
+### Workflow
+
+```text
+develop  ──▶  push  ──▶  pre-release APK + release pull request
+   ▲                        │
+   └────────────────────────┘  merge into main (history is preserved)
+                                │
+                                ▼
+                          stable release + tag
+```
+
 ## Screenshots
 
 <table>
@@ -54,18 +85,23 @@ app/src/main/
 ├── jniLibs/arm64-v8a/libpbsclient.so   # static aarch64 Android build of proxmox-backup-client
 ├── res/values/strings.xml              # English UI strings
 ├── res/values-de/strings.xml           # German UI strings
+├── res/values/themes.xml               # OLED black launch theme
 ├── res/xml/locales_config.xml          # per-app language selection
+├── res/xml/data_extraction_rules.xml   # excludes the KeyStore protected prefs from backups
 └── java/dev/grubfx/pbs/android/client/
-    ├── MainActivity.kt                  # Compose UI (dashboard, server config, folder selection)
+    ├── MainActivity.kt                  # Compose host, tabs, permission handling
     ├── data/
-    │   ├── PbsConfigRepository.kt       # EncryptedSharedPreferences / Keystore storage
+    │   ├── PbsConfigRepository.kt       # Android KeyStore AES-256-GCM storage
     │   ├── ExcludeGenerator.kt          # mandatory + user opt-out --exclude patterns
     │   └── LanguageSwitcher.kt          # per-app language via LocaleManager
     ├── engine/
     │   ├── PbsProcessRunner.kt          # ProcessBuilder wrapper, env setup, stream parser
     │   └── BackupForegroundWorker.kt    # CoroutineWorker + ForegroundService + WakeLock
     └── ui/
-        └── BackupViewModel.kt           # survives Activity recreation (e.g. language switch)
+        ├── BackupViewModel.kt           # survives Activity recreation (e.g. language switch)
+        ├── components/LanguageMenu.kt
+        ├── screens/                      # dashboard, server config, folder selection
+        └── theme/                        # Material 3 colour scheme
 ```
 
 ### How the native binary is executed
@@ -157,8 +193,8 @@ PBS_SECRET_TOKEN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 PBS_FINGERPRINT=xx:xx:xx:xx:...
 ```
 
-The same values can be edited at runtime under *Server & Token* and are stored in
-`EncryptedSharedPreferences`.
+The same values can be edited at runtime under *Server & Token*. The API token is stored encrypted
+with the Android KeyStore (AES-256-GCM) and is never written to disk in clear text.
 
 `PBS_FINGERPRINT` is needed because Android has no system CA bundle in the path a static
 binary expects; pinning the fingerprint avoids that problem.
@@ -177,3 +213,10 @@ Adding a language means adding `res/values-<tag>/strings.xml` and the locale to
 
 `.github/workflows/release.yml` builds the release APK on every push to `develop` and `main`,
 publishes a GitHub release and keeps a `develop → main` release PR open.
+
+`.github/workflows/conventional-commits.yml` validates the commit messages of every pull request
+and reminds contributors to update `CHANGELOG.md`.
+
+After a release is merged into `main`, the workflow merges `main` back into `develop` instead of
+force pushing it, so the individual conventional commits stay intact and the next release pull
+request only contains the new work.
