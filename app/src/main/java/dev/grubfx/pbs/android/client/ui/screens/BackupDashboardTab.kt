@@ -1,5 +1,8 @@
 package dev.grubfx.pbs.android.client.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -53,6 +57,7 @@ fun BackupDashboardTab(
     onOpenServerTab: () -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val context = LocalContext.current
 
     LaunchedEffect(logLines.size) {
         if (logLines.isNotEmpty()) {
@@ -114,14 +119,15 @@ fun BackupDashboardTab(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                val activeCount = (topLevelFolders.size - config.userExcludedFolders.size).coerceAtLeast(0)
+                val activeExcludedCount = topLevelFolders.count { it in config.userExcludedFolders }
+                val activeCount = topLevelFolders.size - activeExcludedCount
                 Text(
                     text = pluralStringResource(
                         R.plurals.label_active_folders,
                         activeCount,
                         activeCount,
                         topLevelFolders.size,
-                        config.userExcludedFolders.size,
+                        activeExcludedCount,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -197,6 +203,22 @@ fun BackupDashboardTab(
                 }
             }
             if (logLines.isNotEmpty() && !isRunning) {
+                val logCopiedMessage = stringResource(R.string.status_log_copied)
+                TextButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText("PBS Backup Log", logLines.joinToString("\n")),
+                        )
+                        Toast.makeText(
+                            context,
+                            logCopiedMessage,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                ) {
+                    Text(stringResource(R.string.action_copy_log))
+                }
                 TextButton(onClick = onClearLogs) {
                     Text(stringResource(R.string.action_clear_log))
                 }
