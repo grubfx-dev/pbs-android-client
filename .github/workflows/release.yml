@@ -100,6 +100,9 @@ jobs:
           echo "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "PBS_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      - name: Run Unit Tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       - name: Build Release APK
         env:
           PBS_VERSION: ${{ steps.meta.outputs.app_version }}

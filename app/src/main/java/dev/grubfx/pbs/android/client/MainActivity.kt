@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         checkNotificationPermission()
 
@@ -131,6 +134,14 @@ fun PbsClientApp(
     val secretToken by viewModel.secretToken.collectAsStateWithLifecycle()
     val hasNotificationPermission by viewModel.hasNotificationPermission.collectAsStateWithLifecycle()
 
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) {
+            viewModel.loadSecretTokenForEditing()
+        } else {
+            viewModel.clearSecretToken()
+        }
+    }
+
     Scaffold(
         topBar = {
             Column {
@@ -157,10 +168,7 @@ fun PbsClientApp(
                     )
                     Tab(
                         selected = selectedTab == 1,
-                        onClick = {
-                            selectedTab = 1
-                            viewModel.loadSecretTokenForEditing()
-                        },
+                        onClick = { selectedTab = 1 },
                         text = { Text(stringResource(R.string.tab_server_token)) },
                     )
                     Tab(
@@ -211,18 +219,8 @@ fun PbsClientApp(
                     excludedFolders = config.userExcludedFolders,
                     onRequestStoragePermission = onRequestStoragePermission,
                     onRefreshFolders = onRefreshFolders,
-                    onUpdateExcludedFolders = { newExcluded ->
-                        viewModel.updateConfig(
-                            config.copy(userExcludedFolders = newExcluded),
-                            secretToken,
-                        )
-                    },
+                    onUpdateExcludedFolders = viewModel::updateExcludedFolders,
                 )
-
-                else -> {
-                    // Drop the credential from the UI state when the tab is left.
-                    viewModel.clearSecretToken()
-                }
             }
         }
     }

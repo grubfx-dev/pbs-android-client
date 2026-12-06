@@ -68,40 +68,6 @@ class PbsProcessRunner(private val context: Context) {
         get() = Environment.getExternalStorageDirectory()
 
     /**
-     * Checks the version of the native binary.
-     *
-     * The call blocks while the child process runs, so it must never be invoked from the main
-     * thread. Use [checkVersionFlow] for a suspend friendly variant.
-     */
-    fun checkVersion(): String {
-        if (!binaryFile.exists()) {
-            return context.getString(R.string.error_binary_missing, binaryFile.absolutePath)
-        }
-        var process: Process? = null
-        return try {
-            val pb = ProcessBuilder(binaryFile.absolutePath, "version").apply {
-                redirectErrorStream(true)
-                setupEnvironment(this, "")
-            }
-            val proc = pb.start().also { process = it }
-            val output = proc.inputStream.bufferedReader().readText().trim()
-            val exitCode = proc.waitFor()
-            output.ifBlank {
-                context.getString(R.string.version_check_finished, exitCode)
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            context.getString(R.string.error_execution_failed, e.message.orEmpty())
-        } finally {
-            process?.let {
-                if (it.isAlive) {
-                    it.destroyForcibly()
-                }
-            }
-        }
-    }
-
-    /**
      * Version check that runs the child process on the IO dispatcher.
      */
     fun checkVersionFlow(): Flow<String> = flow {

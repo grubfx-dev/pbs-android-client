@@ -53,12 +53,8 @@ val releaseKeystoreConfigured: Boolean =
  * major * 10_000 + minor * 100 + patch (e.g. 0.2.0 -> 200).
  */
 fun versionCodeOf(version: String): Int {
-    val parts = version
-        .removePrefix("v")
-        .substringBefore('-')
-        .substringBefore('+')
-        .split('.')
-        .map { it.toIntOrNull() ?: 0 }
+    val semver = Regex("""\d+\.\d+\.\d+""").find(version)?.value ?: return 1
+    val parts = semver.split('.').map { it.toIntOrNull() ?: 0 }
 
     val major = parts.getOrElse(0) { 0 }
     val minor = parts.getOrElse(1) { 0 }
@@ -154,7 +150,7 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.security.crypto)
 
+    testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)
 }

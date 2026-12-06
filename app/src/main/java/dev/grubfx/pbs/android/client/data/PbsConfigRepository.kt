@@ -75,6 +75,15 @@ class PbsConfigRepository(context: Context) {
         }
     }
 
+    /**
+     * Persists only the excluded folder selection without touching the stored API token.
+     */
+    fun saveExcludedFolders(excludedFolders: Set<String>) {
+        prefs.edit {
+            putStringSet(KEY_EXCLUDED_FOLDERS, excludedFolders.toSet())
+        }
+    }
+
     fun resetToEnvDefaults(): PbsConnectionConfig {
         val currentExcludes = prefs.getStringSet(KEY_EXCLUDED_FOLDERS, emptySet()) ?: emptySet()
         val envConfig = PbsConnectionConfig(
