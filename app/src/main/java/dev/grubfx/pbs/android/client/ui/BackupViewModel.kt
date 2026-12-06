@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 import dev.grubfx.pbs.android.client.engine.BackupForegroundWorker
+import dev.grubfx.pbs.android.client.engine.BackupLogBus
 import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
 import dev.grubfx.pbs.android.client.engine.PbsProcessRunner
 import dev.grubfx.pbs.android.client.engine.PbsRunnerConfig
@@ -65,11 +66,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private val _topLevelFolders = MutableStateFlow<List<String>>(emptyList())
     val topLevelFolders: StateFlow<List<String>> = _topLevelFolders.asStateFlow()
 
-    /** Guards against duplicate log entries, the WorkManager progress flow re-emits. */
-    private var lastProgressLog: String? = null
-
     init {
         observeWorkManagerStatus()
+        observeBackupLogs()
     }
 
     fun updatePermissionState(hasAccess: Boolean) {
@@ -94,6 +93,15 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             Log.e(TAG, "Failed to save the PBS configuration", e)
             _errorMessage.value = getApplication<Application>().getString(R.string.error_config_save_failed)
         }
+    }
+
+    /**
+     * Persists folder exclusions without reading or overwriting the encrypted API token.
+     */
+    fun updateExcludedFolders(excludedFolders: Set<String>) {
+        val updated = _config.value.copy(userExcludedFolders = excludedFolders)
+        _config.value = updated
+        configRepo.saveExcludedFolders(excludedFolders)
     }
 
     fun reloadConfigFromEnv() {
@@ -122,6 +130,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun clearLog() {
+        BackupLogBus.clear()
         _logLines.value = emptyList()
     }
 
@@ -178,14 +187,23 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             workManager.getWorkInfosForUniqueWorkFlow(BackupForegroundWorker.UNIQUE_WORK_NAME)
                 .collect { workInfos ->
                     val info = workInfos.firstOrNull() ?: return@collect
-                    _isRunning.value = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
-
-                    val progressLog = info.progress.getString(BackupForegroundWorker.KEY_PROGRESS_LOG)
-                    if (!progressLog.isNullOrBlank() && progressLog != lastProgressLog) {
-                        lastProgressLog = progressLog
-                        appendLogLine(progressLog)
+                    val running = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
+                    _isRunning.value = running
+                    if (running && _logLines.value.isEmpty()) {
+                        val buffered = BackupLogBus.snapshot()
+                        if (buffered.isNotEmpty()) {
+                            _logLines.value = buffered
+                        }
                     }
                 }
+        }
+    }
+
+    private fun observeBackupLogs() {
+        viewModelScope.launch {
+            BackupLogBus.events.collect { line ->
+                appendLogLine(line)
+            }
         }
     }
 

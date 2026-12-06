@@ -5,19 +5,63 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Minimal Outer Shield Frame (Proxmox Orange #E55D08) -->
+    <!-- Isometric PBS Chunk Cube (Proxmox Orange Palette) -->
+    <!-- Top face -->
+    <path
+        android:fillColor="#FF9447"
+        android:pathData="M54,22 L82,37.5 L54,53 L26,37.5 Z" />
+
+    <!-- Left face -->
     <path
         android:fillColor="#E55D08"
-        android:pathData="M54,28 C64,28 72,32 76,35 V52 C76,64 66,73 54,78 C42,73 32,64 32,52 V35 C36,32 44,28 54,28 Z" />
+        android:pathData="M26,37.5 L54,53 L54,84.5 L26,69 Z" />
 
-    <!-- Inner Cutout (Matching Pure OLED Black #000000) -->
+    <!-- Right face -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M54,34 C61,34 67,37 70,39 V51 C70,60 62,67 54,71 C46,67 38,60 38,51 V39 C41,37 47,34 54,34 Z" />
+        android:fillColor="#B04200"
+        android:pathData="M82,37.5 L54,53 L54,84.5 L82,69 Z" />
 
-    <!-- Minimal Center Backup Arrow (White #FFFFFF) -->
+    <!-- Subtle facet edge highlights -->
+    <path
+        android:pathData="M26,37.5 L54,53 L82,37.5"
+        android:strokeColor="#96FFBE8A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.1" />
+    <path
+        android:pathData="M54,53 L54,84.5"
+        android:strokeColor="#8C782A00"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.1" />
+
+    <!-- Dark Android Silhouette Antennae -->
+    <path
+        android:pathData="M46,43 L41.5,36"
+        android:strokeColor="#0D1118"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:pathData="M62,43 L66.5,36"
+        android:strokeColor="#0D1118"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+
+    <!-- Dark Android Head Dome + Rounded Body -->
+    <path
+        android:fillColor="#0D1118"
+        android:pathData="M39,53 A15,15 0 0,1 69,53 L69,66.5 A5,5 0 0,1 64,71.5 L44,71.5 A5,5 0 0,1 39,66.5 Z" />
+
+    <!-- Proxmox Orange Android Eyes -->
+    <path
+        android:fillColor="#FF8533"
+        android:pathData="M48,43.75 a1.75,1.75 0 1,0 0,3.5 a1.75,1.75 0 1,0 0,-3.5 Z" />
+    <path
+        android:fillColor="#FF8533"
+        android:pathData="M60,43.75 a1.75,1.75 0 1,0 0,3.5 a1.75,1.75 0 1,0 0,-3.5 Z" />
+
+    <!-- Crisp White Upload Arrow -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,41 L46,49 H51 V61 H57 V49 H62 Z" />
+        android:pathData="M54,51.5 L47.25,58.7 H51.4 V66.2 H56.6 V58.7 H60.75 Z" />
 
 </vector>

@@ -29,6 +29,8 @@
     <string name="action_start_backup">Backup jetzt starten</string>
     <string name="action_stop_backup">Backup abbrechen</string>
     <string name="action_clear_log">Log leeren</string>
+    <string name="action_copy_log">Log kopieren</string>
+    <string name="status_log_copied">Log in Zwischenablage kopiert</string>
     <string name="label_live_output">Live CLI Output (libpbsclient.so):</string>
     <string name="log_idle_hint">Bereit. Klicke auf „Binary Version“, „Test (Snapshots)“ oder „Backup jetzt starten“.</string>
     <string name="log_native_binary_version">Native Binary Version</string>
@@ -52,7 +54,7 @@
     <string name="action_hide_secret">Verbergen</string>
     <string name="action_save">Speichern</string>
     <string name="action_load_env">Aus .env laden</string>
-    <string name="status_saved">✓ Gespeichert (EncryptedSharedPreferences)</string>
+    <string name="status_saved">✓ Gespeichert (Android KeyStore)</string>
     <string name="status_loaded_env">✓ Werte aus .env (BuildConfig) geladen</string>
 
     <!-- Folders -->

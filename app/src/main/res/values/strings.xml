@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name" translatable="false">PBS Android</string>
+    <string name="app_name" translatable="false">PBS Client</string>
     <string name="app_title">Proxmox Backup Client</string>
 
     <!-- Tabs -->
@@ -30,6 +30,8 @@
     <string name="action_start_backup">Start backup now</string>
     <string name="action_stop_backup">Stop backup</string>
     <string name="action_clear_log">Clear log</string>
+    <string name="action_copy_log">Copy log</string>
+    <string name="status_log_copied">Log copied to clipboard</string>
     <string name="label_live_output">Live CLI output (libpbsclient.so):</string>
     <string name="log_idle_hint">Ready. Tap “Binary version”, “Test (snapshots)” or “Start backup now”.</string>
     <string name="log_native_binary_version">Native binary version</string>
@@ -53,7 +55,7 @@
     <string name="action_hide_secret">Hide</string>
     <string name="action_save">Save</string>
     <string name="action_load_env">Load from .env</string>
-    <string name="status_saved">✓ Saved (EncryptedSharedPreferences)</string>
+    <string name="status_saved">✓ Saved (Android KeyStore)</string>
     <string name="status_loaded_env">✓ Loaded values from .env (BuildConfig)</string>
 
     <!-- Folders -->

@@ -77,12 +77,14 @@ class BackupForegroundWorker(
                 secretToken = secretToken,
             )
 
+            BackupLogBus.clear()
             val runner = PbsProcessRunner(context)
             runner.runBackup(config).collect { logLine ->
                 if (logLine.startsWith(PbsProcessRunner.EXIT_CODE_MARKER)) {
                     lastExitCode = logLine.removePrefix(PbsProcessRunner.EXIT_CODE_MARKER)
                         .trim().toIntOrNull() ?: -1
                 } else {
+                    BackupLogBus.emit(logLine)
                     setProgress(workDataOf(KEY_PROGRESS_LOG to logLine))
                 }
 
@@ -122,15 +124,6 @@ class BackupForegroundWorker(
             }
         }
     }
-
-    /**
-     * Removes internal infrastructure details (repository string, host, token id) from
-     * text that is rendered in the notification shade and therefore visible on the
-     * lock screen of the device.
-     */
-    private fun sanitizeForNotification(line: String): String =
-        line.replace(REPOSITORY_PATTERN, REDACTED)
-            .replace(URL_PATTERN, REDACTED)
 
     private fun notifyFinished(success: Boolean) {
         val message = if (success) {
@@ -198,5 +191,14 @@ class BackupForegroundWorker(
 
         const val KEY_PROGRESS_LOG = "key_progress_log"
         const val UNIQUE_WORK_NAME = "pbs_backup_foreground_work"
+
+        /**
+         * Removes internal infrastructure details (repository string, host, token id) from
+         * text that is rendered in the notification shade and therefore visible on the
+         * lock screen of the device.
+         */
+        internal fun sanitizeForNotification(line: String): String =
+            line.replace(REPOSITORY_PATTERN, REDACTED)
+                .replace(URL_PATTERN, REDACTED)
     }
 }

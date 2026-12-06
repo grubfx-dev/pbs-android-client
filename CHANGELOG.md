@@ -10,6 +10,42 @@ determines the section, `feat` bumps the minor and `fix` the patch version.
 ## [Unreleased]
 
 ### Added
+- New Proxmox-inspired isometric chunk-cube app icon with Android silhouette (`ic_launcher_*`
+  and `ic_stat_backup`).
+- Lossless in-memory `BackupLogBus` for streaming live backup CLI output to the UI without
+  WorkManager `setProgress` drops, plus a **Copy log** action on the dashboard.
+- Unit tests for `ExcludeGenerator` and `BackupForegroundWorker.sanitizeForNotification`,
+  executed in CI before release builds.
+
+### Changed
+- Renamed launcher app label from `PBS Android` to `PBS Client`.
+- Updated upstream Proxmox submodules (`proxmox-backup` to `v4.2.15`, `proxmox` to latest)
+  and rebuilt `libpbsclient.so`.
+- Enabled edge-to-edge display (`enableEdgeToEdge()`) and removed deprecated status/navigation
+  bar color attributes from `themes.xml`.
+- Updated Compose BOM to `2026.12.00`, aligned `ui-tooling` with the BOM, and updated the
+  configuration saved message to reference Android KeyStore instead of
+  `EncryptedSharedPreferences`.
+
+### Fixed
+- Prevented folder exclusion toggles from wiping the stored API token when the *Server & Token*
+  tab had not been opened first.
+- Properly loaded and cleared the API token in UI state via `LaunchedEffect(selectedTab)`
+  whenever entering or leaving the *Server & Token* tab (including via the dashboard shortcut).
+- Fixed active/excluded folder counts on the dashboard when previously excluded folders no
+  longer exist on storage.
+- Fixed `versionCodeOf()` in `app/build.gradle.kts` so `dev-x.y.z` git tags produce the proper
+  numeric `versionCode` instead of falling back to `1`.
+- Added `android:fillType="evenOdd"` to `ic_launcher_monochrome.xml` so Material You themed
+  icons render the cutout properly.
+
+### Removed
+- Removed unused `androidx.security:security-crypto` dependency and unused blocking
+  `PbsProcessRunner.checkVersion()`.
+
+## [0.4.0] - 2026-12-01
+
+### Added
 - `CHANGELOG.md` following Keep a Changelog, derived from the conventional commits.
 - CI workflow that validates the commit messages of every pull request and reminds
   contributors to update the changelog.
