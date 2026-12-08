@@ -4,8 +4,9 @@
     <string name="app_title">Proxmox Backup Client</string>
 
     <!-- Tabs -->
-    <string name="tab_backup_log">Backup &amp; Log</string>
-    <string name="tab_server_token">Server &amp; Token</string>
+    <string name="tab_backup_log">Backup</string>
+    <string name="tab_snapshots">Snapshots</string>
+    <string name="tab_server_token">Server</string>
     <string name="tab_folders">Folders (%1$d)</string>
 
     <!-- Language menu -->
@@ -66,6 +67,22 @@
     <string name="action_deselect_all">Deselect all</string>
     <string name="action_refresh">Refresh</string>
     <string name="label_mandatory_excludes">Always excluded automatically: %1$s</string>
+
+    <!-- Snapshots -->
+    <string name="title_snapshots">Datastore snapshots</string>
+    <plurals name="snapshots_count">
+        <item quantity="one">%1$d snapshot</item>
+        <item quantity="other">%1$d snapshots</item>
+    </plurals>
+    <string name="filter_snapshots_all">All (%1$d)</string>
+    <string name="filter_snapshots_device">Device: %1$s</string>
+    <string name="empty_snapshots">No snapshots found in this namespace.</string>
+    <string name="error_snapshots_load_failed">Could not load snapshots</string>
+    <string name="badge_verified_ok">✓ Verified</string>
+    <string name="badge_verified_failed">✕ Verify failed</string>
+    <string name="badge_unverified">Not verified</string>
+    <string name="badge_protected">Protected</string>
+    <string name="badge_encrypted">Encrypted</string>
 
     <!-- Engine -->
     <string name="error_binary_missing">Binary missing at %1$s</string>

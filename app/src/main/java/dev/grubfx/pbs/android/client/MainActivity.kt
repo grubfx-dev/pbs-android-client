@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,7 @@ import dev.grubfx.pbs.android.client.ui.components.LanguageMenu
 import dev.grubfx.pbs.android.client.ui.screens.BackupDashboardTab
 import dev.grubfx.pbs.android.client.ui.screens.FolderSelectionTab
 import dev.grubfx.pbs.android.client.ui.screens.ServerConfigTab
+import dev.grubfx.pbs.android.client.ui.screens.SnapshotsTab
 import dev.grubfx.pbs.android.client.ui.theme.PbsTheme
 
 class MainActivity : ComponentActivity() {
@@ -133,9 +135,13 @@ fun PbsClientApp(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val secretToken by viewModel.secretToken.collectAsStateWithLifecycle()
     val hasNotificationPermission by viewModel.hasNotificationPermission.collectAsStateWithLifecycle()
+    val snapshotsState by viewModel.snapshotsState.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 1) {
+            viewModel.refreshSnapshots(force = false)
+        }
+        if (selectedTab == 2) {
             viewModel.loadSecretTokenForEditing()
         } else {
             viewModel.clearSecretToken()
@@ -164,20 +170,49 @@ fun PbsClientApp(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text(stringResource(R.string.tab_backup_log)) },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.tab_backup_log),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text(stringResource(R.string.tab_server_token)) },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.tab_snapshots),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                     Tab(
                         selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.tab_server_token),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                    Tab(
+                        selected = selectedTab == 3,
                         onClick = {
                             onRefreshFolders()
-                            selectedTab = 2
+                            selectedTab = 3
                         },
-                        text = { Text(stringResource(R.string.tab_folders, topLevelFolders.size)) },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.tab_folders, topLevelFolders.size),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                 }
             }
@@ -203,17 +238,24 @@ fun PbsClientApp(
                     onStartBackup = viewModel::startBackup,
                     onStopBackup = viewModel::stopBackup,
                     onClearLogs = viewModel::clearLog,
-                    onOpenServerTab = { selectedTab = 1 },
+                    onOpenServerTab = { selectedTab = 2 },
                 )
 
-                1 -> ServerConfigTab(
+                1 -> SnapshotsTab(
+                    config = config,
+                    state = snapshotsState,
+                    onRefresh = { viewModel.refreshSnapshots(force = true) },
+                    onOpenServerTab = { selectedTab = 2 },
+                )
+
+                2 -> ServerConfigTab(
                     config = config,
                     secretToken = secretToken,
                     onSaveConfig = viewModel::updateConfig,
                     onReloadFromEnv = viewModel::reloadConfigFromEnv,
                 )
 
-                2 -> FolderSelectionTab(
+                3 -> FolderSelectionTab(
                     hasAllFilesAccess = hasAllFilesAccess,
                     topLevelFolders = topLevelFolders,
                     excludedFolders = config.userExcludedFolders,

@@ -10,6 +10,15 @@ determines the section, `feat` bumps the minor and `fix` the patch version.
 ## [Unreleased]
 
 ### Added
+- Dedicated **Snapshots** tab that parses `proxmox-backup-client snapshot list --output-format json`
+  and displays snapshots as structured cards with date/time, size, archive list, verification,
+  protection, and encryption badges, plus an optional per-device filter when multiple backup IDs
+  exist in the namespace.
+- Unit tests for `SnapshotParser`.
+
+## [0.5.0] - 2026-12-07
+
+### Added
 - New Proxmox-inspired isometric chunk-cube app icon with Android silhouette (`ic_launcher_*`
   and `ic_stat_backup`).
 - Lossless in-memory `BackupLogBus` for streaming live backup CLI output to the UI without
