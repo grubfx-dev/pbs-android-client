@@ -11,6 +11,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
+import dev.grubfx.pbs.android.client.data.PbsSnapshot
 import dev.grubfx.pbs.android.client.engine.BackupForegroundWorker
 import dev.grubfx.pbs.android.client.engine.BackupLogBus
 import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
@@ -22,6 +23,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class SnapshotsUiState(
+    val snapshots: List<PbsSnapshot> = emptyList(),
+    val isLoading: Boolean = false,
+    val hasLoaded: Boolean = false,
+    val error: String? = null,
+)
 
 /**
  * Holds the configuration, permissions, folder scan state, and terminal output of backups.
@@ -65,6 +73,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _topLevelFolders = MutableStateFlow<List<String>>(emptyList())
     val topLevelFolders: StateFlow<List<String>> = _topLevelFolders.asStateFlow()
+
+    private val _snapshotsState = MutableStateFlow(SnapshotsUiState())
+    val snapshotsState: StateFlow<SnapshotsUiState> = _snapshotsState.asStateFlow()
 
     init {
         observeWorkManagerStatus()
@@ -145,6 +156,47 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun testConnection() = runJob { runner.testConnection(it) }
+
+    fun refreshSnapshots(force: Boolean = true) {
+        val state = _snapshotsState.value
+        if (state.isLoading) return
+        if (!force && state.hasLoaded) return
+
+        val currentConfig = _config.value
+        if (currentConfig.repository.isBlank()) {
+            _snapshotsState.value = SnapshotsUiState(
+                hasLoaded = false,
+                error = getApplication<Application>().getString(R.string.error_repository_empty),
+            )
+            return
+        }
+
+        _snapshotsState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            val result = runner.listSnapshots(PbsRunnerConfig(currentConfig, currentSecretToken()))
+            result.fold(
+                onSuccess = { list ->
+                    _snapshotsState.value = SnapshotsUiState(
+                        snapshots = list,
+                        isLoading = false,
+                        hasLoaded = true,
+                        error = null,
+                    )
+                },
+                onFailure = { throwable ->
+                    _snapshotsState.update {
+                        it.copy(
+                            isLoading = false,
+                            hasLoaded = true,
+                            error = throwable.message ?: getApplication<Application>().getString(
+                                R.string.error_snapshots_load_failed,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
 
     fun startBackup() {
         if (_isRunning.value) return

@@ -4,11 +4,16 @@ import android.content.Context
 import android.os.Environment
 import dev.grubfx.pbs.android.client.R
 import dev.grubfx.pbs.android.client.data.ExcludeGenerator
+import dev.grubfx.pbs.android.client.data.PbsSnapshot
+import dev.grubfx.pbs.android.client.data.SnapshotParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -131,6 +136,72 @@ class PbsProcessRunner(private val context: Context) {
 
         executeCommandFlow(cmd, config).collect { emit(it) }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * Fetches and parses all snapshots in the configured repository/namespace using
+     * `proxmox-backup-client snapshot list --output-format json`.
+     */
+    suspend fun listSnapshots(config: PbsRunnerConfig): Result<List<PbsSnapshot>> =
+        withContext(Dispatchers.IO) {
+            if (!binaryFile.exists()) {
+                return@withContext Result.failure(
+                    IllegalStateException(context.getString(R.string.error_binary_not_found, binaryFile.absolutePath)),
+                )
+            }
+            val repository = config.connection.repository
+            val namespace = config.connection.namespace
+            if (repository.isBlank()) {
+                return@withContext Result.failure(
+                    IllegalStateException(context.getString(R.string.error_repository_empty)),
+                )
+            }
+
+            val cmd = mutableListOf(
+                binaryFile.absolutePath,
+                "snapshot",
+                "list",
+                "--output-format",
+                "json",
+                "--repository",
+                repository,
+            )
+            if (namespace.isNotBlank()) {
+                cmd.add("--ns")
+                cmd.add(namespace)
+            }
+
+            var process: Process? = null
+            try {
+                val pb = ProcessBuilder(cmd).apply {
+                    directory(filesDir)
+                    redirectErrorStream(false)
+                    setupEnvironment(this, config.secretToken, config.connection.fingerprint)
+                }
+                val proc = pb.start().also { process = it }
+                val (stdout, stderr) = coroutineScope {
+                    val outDeferred = async { proc.inputStream.bufferedReader().readText() }
+                    val errDeferred = async { proc.errorStream.bufferedReader().readText() }
+                    outDeferred.await() to errDeferred.await()
+                }
+                val exitCode = proc.waitFor()
+                if (exitCode != 0) {
+                    val message = stderr.trim().ifBlank {
+                        stdout.trim().ifBlank { context.getString(R.string.log_exit_code, exitCode) }
+                    }
+                    return@withContext Result.failure(IllegalStateException(message))
+                }
+                Result.success(SnapshotParser.parseJson(stdout))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Result.failure(e)
+            } finally {
+                process?.let {
+                    if (it.isAlive) {
+                        it.destroyForcibly()
+                    }
+                }
+            }
+        }
 
     fun runBackup(config: PbsRunnerConfig): Flow<String> = flow {
         if (!binaryFile.exists()) {
