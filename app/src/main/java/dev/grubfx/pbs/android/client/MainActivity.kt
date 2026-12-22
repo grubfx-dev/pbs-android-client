@@ -155,6 +155,7 @@ fun PbsClientApp(
     val secretToken by viewModel.secretToken.collectAsStateWithLifecycle()
     val hasNotificationPermission by viewModel.hasNotificationPermission.collectAsStateWithLifecycle()
     val snapshotsState by viewModel.snapshotsState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 1) {
@@ -274,6 +275,10 @@ fun PbsClientApp(
                     logLines = logLines,
                     errorMessage = errorMessage,
                     hasNotificationPermission = hasNotificationPermission,
+                    updateState = updateState,
+                    onCheckUpdates = viewModel::checkForUpdateManually,
+                    onInstallUpdate = viewModel::installAvailableUpdate,
+                    onDismissUpdate = viewModel::dismissUpdateBanner,
                     onRequestStoragePermission = onRequestStoragePermission,
                     onCheckVersion = viewModel::checkVersion,
                     onTestConnection = viewModel::testConnection,

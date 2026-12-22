@@ -2,7 +2,9 @@ package dev.grubfx.pbs.android.client.ui.screens
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.grubfx.pbs.android.client.R
+import dev.grubfx.pbs.android.client.data.SnapshotParser
 import dev.grubfx.pbs.android.client.engine.PbsConnectionConfig
+import dev.grubfx.pbs.android.client.ui.UpdateUiState
 
 @Composable
 fun BackupDashboardTab(
@@ -48,6 +52,10 @@ fun BackupDashboardTab(
     logLines: List<String>,
     errorMessage: String?,
     hasNotificationPermission: Boolean,
+    updateState: UpdateUiState,
+    onCheckUpdates: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onDismissUpdate: () -> Unit,
     onRequestStoragePermission: () -> Unit,
     onCheckVersion: () -> Unit,
     onTestConnection: () -> Unit,
@@ -71,6 +79,92 @@ fun BackupDashboardTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val availableRelease = updateState.availableRelease
+        if (availableRelease != null && !updateState.dismissed) {
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val sizeSuffix = availableRelease.apkSizeBytes
+                        ?.let { " (${SnapshotParser.formatBytes(it)})" }
+                        .orEmpty()
+                    Text(
+                        text = stringResource(R.string.update_available_title, availableRelease.version) + sizeSuffix,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+
+                    if (updateState.isDownloading) {
+                        if (updateState.downloadProgress >= 0f) {
+                            LinearProgressIndicator(
+                                progress = { updateState.downloadProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.update_downloading,
+                                    (updateState.downloadProgress * 100).toInt().coerceIn(0, 100),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(
+                                text = stringResource(R.string.update_downloading_indeterminate),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+
+                    if (updateState.needsInstallPermissionHint) {
+                        Text(
+                            text = stringResource(R.string.update_permission_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    updateState.errorMessage?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (availableRelease.apkDownloadUrl != null) {
+                            Button(
+                                onClick = onInstallUpdate,
+                                enabled = !updateState.isDownloading,
+                            ) {
+                                Text(stringResource(R.string.action_install_update))
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, availableRelease.htmlUrl.toUri())
+                                context.startActivity(intent)
+                            },
+                        ) {
+                            Text(stringResource(R.string.action_open_github))
+                        }
+                        if (!updateState.isDownloading) {
+                            TextButton(onClick = onDismissUpdate) {
+                                Text(stringResource(R.string.action_dismiss_update))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Permission & Target Summary Card
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -152,6 +246,36 @@ fun BackupDashboardTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                     )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = onCheckUpdates,
+                        enabled = !updateState.isChecking && !updateState.isDownloading,
+                    ) {
+                        Text(stringResource(R.string.action_check_updates))
+                    }
+                    when {
+                        updateState.isChecking -> {
+                            Text(
+                                text = stringResource(R.string.update_checking),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        updateState.statusMessage != null -> {
+                            Text(
+                                text = updateState.statusMessage,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
