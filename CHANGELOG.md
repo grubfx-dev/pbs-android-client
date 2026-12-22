@@ -16,7 +16,7 @@ determines the section, `feat` bumps the minor and `fix` the patch version.
 - Updated upstream Proxmox submodules (`proxmox-backup` to `4.2.16-3` and `proxmox` to
   `d3875b94`, including IPv6 TLS verification fixes and `proxmox-shared-cache 1.0.1`) and
   rebuilt `libpbsclient.so`.
-- Updated Gradle wrapper to `9.9.4`, Kotlin to `2.5.0`, `androidx.core:core-ktx` to `1.20.0`,
+- Updated Gradle wrapper to `9.9.4`, `androidx.core:core-ktx` to `1.20.0`,
   `androidx.activity:activity-compose` to `1.13.1`, and `org.json` test dependency to `20261213`.
 
 ## [0.6.0] - 2026-12-08

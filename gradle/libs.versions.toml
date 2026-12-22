@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.5.0"
+# Pinned < 2.4.30 until GitHub CodeQL supports Kotlin 2.5.x
+kotlin = "2.4.21"
 coreKtx = "1.20.0"
 lifecycleRuntimeKtx = "2.11.1"
 lifecycleRuntimeCompose = "2.11.1"
