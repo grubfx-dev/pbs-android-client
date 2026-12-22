@@ -2,6 +2,7 @@ package dev.grubfx.pbs.android.client
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Environment
@@ -11,10 +12,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -22,15 +29,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +54,7 @@ import dev.grubfx.pbs.android.client.ui.screens.BackupDashboardTab
 import dev.grubfx.pbs.android.client.ui.screens.FolderSelectionTab
 import dev.grubfx.pbs.android.client.ui.screens.ServerConfigTab
 import dev.grubfx.pbs.android.client.ui.screens.SnapshotsTab
+import dev.grubfx.pbs.android.client.ui.theme.LocalIsDebugBuild
 import dev.grubfx.pbs.android.client.ui.theme.PbsTheme
 
 class MainActivity : ComponentActivity() {
@@ -62,17 +76,21 @@ class MainActivity : ComponentActivity() {
 
         checkNotificationPermission()
 
+        val isDebugBuild = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
         setContent {
-            PbsTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    PbsClientApp(
-                        viewModel = viewModel,
-                        onRequestStoragePermission = { requestStoragePermission() },
-                        onRefreshFolders = { refreshStorageFolders() },
-                    )
+            CompositionLocalProvider(LocalIsDebugBuild provides isDebugBuild) {
+                PbsTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        PbsClientApp(
+                            viewModel = viewModel,
+                            onRequestStoragePermission = { requestStoragePermission() },
+                            onRefreshFolders = { refreshStorageFolders() },
+                        )
+                    }
                 }
             }
         }
@@ -120,6 +138,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PbsClientApp(
     viewModel: BackupViewModel,
@@ -150,8 +169,31 @@ fun PbsClientApp(
 
     Scaffold(
         topBar = {
+            val isDebugBuild = LocalIsDebugBuild.current
             Column {
+                if (isDebugBuild) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFB91C1C))
+                            .statusBarsPadding()
+                            .padding(vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.banner_debug_build),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
+                }
                 TopAppBar(
+                    windowInsets = if (isDebugBuild) {
+                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
+                    } else {
+                        TopAppBarDefaults.windowInsets
+                    },
                     title = {
                         Column {
                             Text(stringResource(R.string.app_title))
