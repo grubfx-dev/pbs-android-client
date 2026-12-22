@@ -9,6 +9,9 @@ determines the section, `feat` bumps the minor and `fix` the patch version.
 
 ## [Unreleased]
 
+### Added
+- Pull-to-refresh gesture on the **Snapshots** tab in addition to the Refresh button.
+
 ### Changed
 - Updated upstream Proxmox submodules (`proxmox-backup` to `4.2.16-3` and `proxmox` to
   `d3875b94`, including IPv6 TLS verification fixes and `proxmox-shared-cache 1.0.1`) and
