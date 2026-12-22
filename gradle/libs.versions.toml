@@ -1,15 +1,16 @@
 [versions]
 agp = "9.5.3"
+# Pinned < 2.4.30 until GitHub CodeQL supports Kotlin 2.5.x
 kotlin = "2.4.21"
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 lifecycleRuntimeKtx = "2.11.1"
 lifecycleRuntimeCompose = "2.11.1"
 lifecycleViewmodelKtx = "2.11.1"
-activityCompose = "1.13.0"
+activityCompose = "1.13.1"
 composeBom = "2026.12.00"
 work = "2.12.0"
 junit = "4.13.2"
-json = "20250517"
+json = "20261213"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
