@@ -1,6 +1,7 @@
 package dev.grubfx.pbs.android.client.ui
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,7 +10,11 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import dev.grubfx.pbs.android.client.BuildConfig
 import dev.grubfx.pbs.android.client.R
+import dev.grubfx.pbs.android.client.data.AppRelease
+import dev.grubfx.pbs.android.client.data.AppUpdater
+import dev.grubfx.pbs.android.client.data.InstallLaunchResult
 import dev.grubfx.pbs.android.client.data.PbsConfigRepository
 import dev.grubfx.pbs.android.client.data.PbsSnapshot
 import dev.grubfx.pbs.android.client.engine.BackupForegroundWorker
@@ -29,6 +34,17 @@ data class SnapshotsUiState(
     val isLoading: Boolean = false,
     val hasLoaded: Boolean = false,
     val error: String? = null,
+)
+
+data class UpdateUiState(
+    val availableRelease: AppRelease? = null,
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val statusMessage: String? = null,
+    val errorMessage: String? = null,
+    val needsInstallPermissionHint: Boolean = false,
+    val dismissed: Boolean = false,
 )
 
 /**
@@ -77,9 +93,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private val _snapshotsState = MutableStateFlow(SnapshotsUiState())
     val snapshotsState: StateFlow<SnapshotsUiState> = _snapshotsState.asStateFlow()
 
+    private val _updateState = MutableStateFlow(UpdateUiState())
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
+
     init {
         observeWorkManagerStatus()
         observeBackupLogs()
+        checkForAppUpdateIfProd()
     }
 
     fun updatePermissionState(hasAccess: Boolean) {
@@ -143,6 +163,113 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun clearLog() {
         BackupLogBus.clear()
         _logLines.value = emptyList()
+    }
+
+    fun dismissUpdateBanner() {
+        _updateState.update { it.copy(dismissed = true) }
+    }
+
+    fun consumeUpdateStatusMessage() {
+        _updateState.update { it.copy(statusMessage = null) }
+    }
+
+    fun checkForUpdateManually() {
+        val current = _updateState.value
+        if (current.isChecking || current.isDownloading) return
+
+        val app = getApplication<Application>()
+        _updateState.update {
+            it.copy(
+                isChecking = true,
+                statusMessage = null,
+                errorMessage = null,
+            )
+        }
+
+        viewModelScope.launch {
+            AppUpdater.checkForUpdate(app, BuildConfig.VERSION_NAME, force = true).fold(
+                onSuccess = { release ->
+                    if (release != null) {
+                        _updateState.value = UpdateUiState(
+                            availableRelease = release,
+                            dismissed = false,
+                        )
+                    } else {
+                        _updateState.update {
+                            it.copy(
+                                isChecking = false,
+                                statusMessage = app.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME),
+                            )
+                        }
+                    }
+                },
+                onFailure = { throwable ->
+                    val detail = throwable.message ?: "unknown"
+                    _updateState.update {
+                        it.copy(
+                            isChecking = false,
+                            statusMessage = app.getString(R.string.error_update_check_failed, detail),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun installAvailableUpdate() {
+        val release = _updateState.value.availableRelease ?: return
+        if (_updateState.value.isDownloading) return
+
+        val app = getApplication<Application>()
+        _updateState.update {
+            it.copy(
+                isDownloading = true,
+                downloadProgress = 0f,
+                errorMessage = null,
+                needsInstallPermissionHint = false,
+            )
+        }
+
+        viewModelScope.launch {
+            val downloadResult = AppUpdater.downloadApk(app, release) { progress ->
+                _updateState.update { it.copy(downloadProgress = progress) }
+            }
+            downloadResult.fold(
+                onSuccess = { apkFile ->
+                    val installResult = AppUpdater.installApk(app, apkFile)
+                    _updateState.update {
+                        it.copy(
+                            isDownloading = false,
+                            needsInstallPermissionHint =
+                                installResult == InstallLaunchResult.NeedsUnknownSourcesPermission,
+                        )
+                    }
+                },
+                onFailure = { throwable ->
+                    val detail = throwable.message ?: "unknown"
+                    _updateState.update {
+                        it.copy(
+                            isDownloading = false,
+                            errorMessage = app.getString(R.string.error_update_download_failed, detail),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private fun checkForAppUpdateIfProd() {
+        val app = getApplication<Application>()
+        val isDebuggable = (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (isDebuggable) return
+
+        viewModelScope.launch {
+            AppUpdater.checkForUpdate(app, BuildConfig.VERSION_NAME).onSuccess { release ->
+                if (release != null) {
+                    _updateState.value = UpdateUiState(availableRelease = release)
+                }
+            }
+        }
     }
 
     fun checkVersion() {

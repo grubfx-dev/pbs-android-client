@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">PBS Client</string>
+    <string name="banner_debug_build" translatable="false">DEBUG · DEV</string>
     <string name="app_title">Proxmox Backup Client</string>
 
     <!-- Tabs -->
@@ -10,6 +11,7 @@
     <string name="tab_folders">Folders (%1$d)</string>
 
     <!-- Language menu -->
+    <string name="action_select_language">Select language</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
 
@@ -106,4 +108,17 @@
     <string name="notification_backup_succeeded">PBS backup finished successfully</string>
     <string name="notification_backup_failed">PBS backup failed</string>
     <string name="hint_notifications_disabled">Notifications are disabled, the backup status is not shown in the status bar.</string>
+
+    <!-- Self-Update -->
+    <string name="update_available_title">Update available: v%1$s</string>
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_downloading_indeterminate">Downloading update…</string>
+    <string name="action_install_update">Install update</string>
+    <string name="action_open_github" translatable="false">GitHub</string>
+    <string name="action_dismiss_update">Later</string>
+    <string name="update_permission_hint">Allow installing updates from PBS Client in settings, then tap Install again.</string>
+    <string name="error_update_download_failed">Download failed: %1$s</string>
+    <string name="action_check_updates">Check for updates</string>
+    <string name="update_up_to_date">App is up to date (v%1$s)</string>
+    <string name="error_update_check_failed">Update check failed: %1$s</string>
 </resources>

@@ -9,6 +9,7 @@
     <string name="tab_folders">Ordner (%1$d)</string>
 
     <!-- Language menu -->
+    <string name="action_select_language">Sprache wählen</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
 
@@ -105,4 +106,16 @@
     <string name="notification_backup_succeeded">PBS Backup erfolgreich abgeschlossen</string>
     <string name="notification_backup_failed">PBS Backup fehlgeschlagen</string>
     <string name="hint_notifications_disabled">Benachrichtigungen sind deaktiviert, der Backup-Status wird nicht in der Statusleiste angezeigt.</string>
+
+    <!-- Self-Update -->
+    <string name="update_available_title">Update verfügbar: v%1$s</string>
+    <string name="update_downloading">Update wird heruntergeladen… %1$d%%</string>
+    <string name="update_downloading_indeterminate">Update wird heruntergeladen…</string>
+    <string name="action_install_update">Update installieren</string>
+    <string name="action_dismiss_update">Später</string>
+    <string name="update_permission_hint">Bitte in den Einstellungen „Aus dieser Quelle installieren“ erlauben und erneut tippen.</string>
+    <string name="error_update_download_failed">Download fehlgeschlagen: %1$s</string>
+    <string name="action_check_updates">Nach Updates suchen</string>
+    <string name="update_up_to_date">App ist aktuell (v%1$s)</string>
+    <string name="error_update_check_failed">Update-Prüfung fehlgeschlagen: %1$s</string>
 </resources>

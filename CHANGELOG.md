@@ -10,6 +10,16 @@ determines the section, `feat` bumps the minor and `fix` the patch version.
 ## [Unreleased]
 
 ### Added
+- GitHub release check and in-app APK self-updater (`AppUpdater`, `FileProvider`,
+  `REQUEST_INSTALL_PACKAGES`) with automatic checks in release builds, a manual update-check
+  icon and language icon in the top bar, download progress, and a direct GitHub release link.
+- Debug/Release build separation: `applicationIdSuffix = ".debug"` for parallel installation,
+  grayscale debug launcher icon and `"PBS Client Debug"` app name under `app/src/debug/res/`,
+  runtime `LocalIsDebugBuild` detection, and a red `DEBUG · DEV` top banner in debug builds.
+
+## [0.7.0] - 2026-12-22
+
+### Added
 - Pull-to-refresh gesture on the **Snapshots** tab in addition to the Refresh button.
 
 ### Changed
