@@ -11,6 +11,7 @@
     <string name="tab_folders">Folders (%1$d)</string>
 
     <!-- Language menu -->
+    <string name="action_select_language">Select language</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
 
@@ -118,7 +119,6 @@
     <string name="update_permission_hint">Allow installing updates from PBS Client in settings, then tap Install again.</string>
     <string name="error_update_download_failed">Download failed: %1$s</string>
     <string name="action_check_updates">Check for updates</string>
-    <string name="update_checking">Checking for updates…</string>
     <string name="update_up_to_date">App is up to date (v%1$s)</string>
     <string name="error_update_check_failed">Update check failed: %1$s</string>
 </resources>

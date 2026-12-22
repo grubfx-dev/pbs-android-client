@@ -169,6 +169,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _updateState.update { it.copy(dismissed = true) }
     }
 
+    fun consumeUpdateStatusMessage() {
+        _updateState.update { it.copy(statusMessage = null) }
+    }
+
     fun checkForUpdateManually() {
         val current = _updateState.value
         if (current.isChecking || current.isDownloading) return

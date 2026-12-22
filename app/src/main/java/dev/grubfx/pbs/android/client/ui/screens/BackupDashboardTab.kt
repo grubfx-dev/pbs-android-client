@@ -53,7 +53,6 @@ fun BackupDashboardTab(
     errorMessage: String?,
     hasNotificationPermission: Boolean,
     updateState: UpdateUiState,
-    onCheckUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
     onRequestStoragePermission: () -> Unit,
@@ -246,36 +245,6 @@ fun BackupDashboardTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                     )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = onCheckUpdates,
-                        enabled = !updateState.isChecking && !updateState.isDownloading,
-                    ) {
-                        Text(stringResource(R.string.action_check_updates))
-                    }
-                    when {
-                        updateState.isChecking -> {
-                            Text(
-                                text = stringResource(R.string.update_checking),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        updateState.statusMessage != null -> {
-                            Text(
-                                text = updateState.statusMessage,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
                 }
             }
         }

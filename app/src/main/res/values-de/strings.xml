@@ -9,6 +9,7 @@
     <string name="tab_folders">Ordner (%1$d)</string>
 
     <!-- Language menu -->
+    <string name="action_select_language">Sprache wählen</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
 
@@ -115,7 +116,6 @@
     <string name="update_permission_hint">Bitte in den Einstellungen „Aus dieser Quelle installieren“ erlauben und erneut tippen.</string>
     <string name="error_update_download_failed">Download fehlgeschlagen: %1$s</string>
     <string name="action_check_updates">Nach Updates suchen</string>
-    <string name="update_checking">Suche nach Updates…</string>
     <string name="update_up_to_date">App ist aktuell (v%1$s)</string>
     <string name="error_update_check_failed">Update-Prüfung fehlgeschlagen: %1$s</string>
 </resources>

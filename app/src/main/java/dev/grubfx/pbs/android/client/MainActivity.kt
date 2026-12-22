@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,8 +21,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -40,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,6 +163,13 @@ fun PbsClientApp(
     val hasNotificationPermission by viewModel.hasNotificationPermission.collectAsStateWithLifecycle()
     val snapshotsState by viewModel.snapshotsState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(updateState.statusMessage) {
+        val msg = updateState.statusMessage ?: return@LaunchedEffect
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        viewModel.consumeUpdateStatusMessage()
+    }
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 1) {
@@ -206,6 +220,23 @@ fun PbsClientApp(
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = viewModel::checkForUpdateManually,
+                            enabled = !updateState.isChecking && !updateState.isDownloading,
+                        ) {
+                            if (updateState.isChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_update_check),
+                                    contentDescription = stringResource(R.string.action_check_updates),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                         LanguageMenu()
                     },
                 )
@@ -276,7 +307,6 @@ fun PbsClientApp(
                     errorMessage = errorMessage,
                     hasNotificationPermission = hasNotificationPermission,
                     updateState = updateState,
-                    onCheckUpdates = viewModel::checkForUpdateManually,
                     onInstallUpdate = viewModel::installAvailableUpdate,
                     onDismissUpdate = viewModel::dismissUpdateBanner,
                     onRequestStoragePermission = onRequestStoragePermission,
